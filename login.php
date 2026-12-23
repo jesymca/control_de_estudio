@@ -97,7 +97,14 @@ unset($_SESSION['msg']);
 </div>
 <div class="form-group">
 <label for="exampleInputPassword1">Clave:</label>
-<input type="password" class="form-control no-uppercase" id="exampleInputPassword1" placeholder="Su Clave de Acceso" name="password" required>
+<div class="input-group">
+    <input type="password" class="form-control no-uppercase" id="exampleInputPassword1" placeholder="Su Clave de Acceso" name="password" required>
+    <div class="input-group-append">
+        <button class="btn btn-outline-secondary" type="button" id="toggleLoginPassword" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+            <i class="fas fa-eye" id="toggleLoginPasswordIcon"></i>
+        </button>
+    </div>
+</div>
 </div>
 
 <div class="btn-group-horizontal" >
@@ -112,5 +119,20 @@ unset($_SESSION['msg']);
 </div>
 
 <?php echo $footer_institucional; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('toggleLoginPassword');
+    var input = document.getElementById('exampleInputPassword1');
+    var icon = document.getElementById('toggleLoginPasswordIcon');
+    if (btn && input && icon) {
+        btn.addEventListener('click', function() {
+            var mostrando = input.type === 'text';
+            input.type = mostrando ? 'password' : 'text';
+            icon.className = mostrando ? 'fas fa-eye' : 'fas fa-eye-slash';
+            btn.title = mostrando ? 'Mostrar contraseña' : 'Ocultar contraseña';
+        });
+    }
+});
+</script>
 </body>
 </html>

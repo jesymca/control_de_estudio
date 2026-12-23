@@ -328,6 +328,11 @@ if (isset($_SESSION['user']['id']) && function_exists('verificarElegibilidadPros
               <i class="fa fa-cogs fa-fw"></i>  Ajustes
               </a>
               <div id="dropdown-ajus" class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown">
+                <!-- Mi Perfil -->
+                <a title="Ver y editar mi perfil, correo, ubicación y contraseña" class="dropdown-item" href="mi_perfil.php">
+                  <i class="fas fa-id-card fa-fw text-primary"></i> Mi Perfil
+                </a>
+
                 <!-- Nueva opción: Cambiar Perfil -->
                 <a title="Cambiar Perfil de Usuario" class="dropdown-item" href="../profile_selector.php">
                   <i class="fas fa-user-edit fa-fw"></i> Cambiar Perfil

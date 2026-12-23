@@ -680,7 +680,7 @@ include("includes/head.php");
                                         <th>Modalidad</th>
                                         <th>Turno</th>
                                         <th>Género</th>
-                                        <th>Edad</th>
+                                        <th>Fecha Nac. (Edad)</th>
                                         <th>Estado Civil</th>
                                         <th>Estado</th>
                                         <th>Ciudad</th>

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/pnf.py": {
+      "maxDuration": 60,
+      "includeFiles": "api/_pnf/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/pnf/:path*",
+      "destination": "/api/pnf.py"
+    }
+  ]
+}

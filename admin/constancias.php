@@ -463,7 +463,7 @@ include("includes/head.php");
                             <div class="card-body">
                                 <h5 class="font-weight-bold text-dark mb-1"><?php echo htmlspecialchars($estudiante['nombre']); ?></h5>
                                 <p class="text-muted small mb-3">
-                                    <i class="fas fa-id-card mr-1"></i> Cédula: <strong>V-<?php echo htmlspecialchars($estudiante['idusuario']); ?></strong>
+                                    <i class="fas fa-id-card mr-1"></i> Cédula: <strong>V-<?php echo htmlspecialchars(preg_replace('/^[VEve]-?\s*/', '', trim($estudiante['idusuario'] ?? ''))); ?></strong>
                                 </p>
                                 <hr>
                                 <p class="mb-2"><strong>Carrera / PNF:</strong><br><span class="text-primary font-weight-bold"><?php echo htmlspecialchars($carrera['nombre_carrera'] ?? 'Sin Carrera Asignada'); ?></span></p>
@@ -1911,7 +1911,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 '<div class="col-md-6">' +
                     '<h6 class="font-weight-bold text-primary mb-1">Información del Estudiante</h6>' +
                     '<div><strong>Nombre:</strong> ' + (data.nombre_estudiante || 'N/A') + '</div>' +
-                    '<div><strong>Cédula:</strong> V-' + (data.cedula_estudiante || 'N/A') + '</div>' +
+                    '<div><strong>Cédula:</strong> ' + (data.cedula_estudiante ? (/^[VEve]-?/.test(data.cedula_estudiante) ? data.cedula_estudiante.replace(/^([VEve])-?/, function(_, p){ return p.toUpperCase() + '-'; }) : 'V-' + data.cedula_estudiante) : 'N/A') + '</div>' +
                     '<div><strong>Carrera:</strong> ' + (data.nombre_carrera || 'N/A') + '</div>' +
                 '</div>' +
                 '<div class="col-md-6 text-md-right">' +

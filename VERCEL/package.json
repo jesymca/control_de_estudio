@@ -12,6 +12,7 @@
     "check-env": "node scripts/check-env.mjs",
     "test-db": "node scripts/test-db.mjs",
     "migrate-r2": "node scripts/migrate-r2.mjs",
+    "migrate-turso": "node scripts/migrate-live-uptpc-to-turso.mjs",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio"

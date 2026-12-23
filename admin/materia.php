@@ -77,11 +77,120 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 }
 
-// Obtener lista de materias
-$materias = obtenerMaterias($db);
+// Helper null-safe para PHP 8+
+$h = function ($v): string {
+    return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8');
+};
 
 // Obtener lista de trayectos desde la base de datos
 $trayectos = obtenerTrayectos($db);
+
+// Catálogo de pensums/carreras con conteo de materias para el filtro
+$pensums_filtro = [];
+$resPen = $db->query("
+    SELECT m.pensum_origen, COUNT(*) AS total_mat,
+           MAX(COALESCE(
+               CONVERT(p.descripcion USING utf8mb4),
+               CONVERT(c.nombre_carrera USING utf8mb4),
+               CONVERT(m.pensum_origen USING utf8mb4)
+           )) AS nombre_pensum
+    FROM materias m
+    LEFT JOIN pnf_pensum p ON CONVERT(p.pensum USING utf8mb4) = CONVERT(m.pensum_origen USING utf8mb4)
+    LEFT JOIN carreras c ON CONVERT(c.cod_pensum USING utf8mb4) = CONVERT(m.pensum_origen USING utf8mb4)
+    WHERE m.pensum_origen IS NOT NULL AND m.pensum_origen != ''
+    GROUP BY m.pensum_origen
+    ORDER BY m.pensum_origen ASC
+");
+if ($resPen) {
+    while ($rp = $resPen->fetch_assoc()) {
+        $pensums_filtro[] = $rp;
+    }
+}
+
+// Parámetros de filtro y paginación server-side
+$f_q        = trim((string)($_GET['q'] ?? ''));
+$f_pensum   = trim((string)($_GET['pensum'] ?? ''));
+$f_tipo_cur = trim((string)($_GET['tipo_cur'] ?? 'todas')); // todas | R | modulos
+$f_pnf      = trim((string)($_GET['pnf'] ?? ''));
+$f_trayecto = isset($_GET['trayecto']) && $_GET['trayecto'] !== '' ? (int)$_GET['trayecto'] : -1;
+$f_estado   = trim((string)($_GET['estado'] ?? 'todas')); // todas | 1 | 0
+$por_pagina = isset($_GET['limit']) ? (int)$_GET['limit'] : 50;
+if (!in_array($por_pagina, [25, 50, 100], true)) {
+    $por_pagina = 50;
+}
+$pagina = max(1, (int)($_GET['page'] ?? 1));
+
+$where = [];
+if ($f_q !== '') {
+    $qEsc = $db->real_escape_string($f_q);
+    $where[] = "(cod_materia LIKE '%{$qEsc}%' OR nombre_materia LIKE '%{$qEsc}%' OR pensum_origen LIKE '%{$qEsc}%')";
+}
+if ($f_pensum !== '') {
+    $pEsc = $db->real_escape_string($f_pensum);
+    $where[] = "pensum_origen = '{$pEsc}'";
+}
+if ($f_tipo_cur === 'R') {
+    $where[] = "nota_pnf = 'R'";
+} elseif ($f_tipo_cur === 'modulos') {
+    $where[] = "nota_pnf IN ('1', '2', '3')";
+}
+if ($f_pnf === 'PNF' || $f_pnf === 'PTF') {
+    $pnfEsc = $db->real_escape_string($f_pnf);
+    $where[] = "pnf_ptf = '{$pnfEsc}'";
+}
+if ($f_trayecto >= 0) {
+    $where[] = "trayecto = {$f_trayecto}";
+}
+if ($f_estado === '1' || $f_estado === '0') {
+    $where[] = "activa = " . (int)$f_estado;
+}
+
+$where_sql = !empty($where) ? ("WHERE " . implode(" AND ", $where)) : "";
+
+// Conteo total filtrado (ultra-rápido)
+$total_materias = 0;
+$resCnt = $db->query("SELECT COUNT(*) AS c FROM materias {$where_sql}");
+if ($resCnt && $rc = $resCnt->fetch_assoc()) {
+    $total_materias = (int)$rc['c'];
+}
+
+$total_paginas = max(1, (int)ceil($total_materias / $por_pagina));
+if ($pagina > $total_paginas) {
+    $pagina = $total_paginas;
+}
+$offset = ($pagina - 1) * $por_pagina;
+
+// Consulta paginada (solo los registros visibles de la página actual)
+$materias = [];
+$resMat = $db->query("
+    SELECT *
+    FROM materias
+    {$where_sql}
+    ORDER BY pensum_origen ASC, trayecto ASC, (nota_pnf = 'R') DESC, cod_materia ASC
+    LIMIT {$por_pagina} OFFSET {$offset}
+");
+if ($resMat) {
+    while ($rm = $resMat->fetch_assoc()) {
+        $materias[] = $rm;
+    }
+}
+
+$buildMatUrl = function (array $overrides = []) use ($f_q, $f_pensum, $f_tipo_cur, $f_pnf, $f_trayecto, $f_estado, $por_pagina, $pagina): string {
+    $params = [
+        'q'        => $f_q,
+        'pensum'   => $f_pensum,
+        'tipo_cur' => $f_tipo_cur,
+        'pnf'      => $f_pnf,
+        'trayecto' => $f_trayecto >= 0 ? (string)$f_trayecto : '',
+        'estado'   => $f_estado,
+        'limit'    => $por_pagina,
+        'page'     => $pagina,
+    ];
+    foreach ($overrides as $k => $v) {
+        $params[$k] = $v;
+    }
+    return 'materia.php?' . http_build_query($params) . '#listado-asignaturas';
+};
 
 include("includes/head.php");
 ?>
@@ -162,7 +271,6 @@ include("includes/head.php");
                                     <option value="1">1 periodo</option>
                                     <option value="2">2 periodos</option>
                                     <option value="3">3 periodos</option>
-                                    
                                 </select>
                             </div>
 
@@ -171,8 +279,8 @@ include("includes/head.php");
                                 <select class="form-control" id="trayecto" name="trayecto" required>
                                     <option value="">Seleccione...</option>
                                     <?php foreach ($trayectos as $trayecto): ?>
-                                        <option value="<?= $trayecto['numero_trayecto'] ?>">
-                                            Trayecto <?= $trayecto['numero_trayecto'] ?> - <?= $trayecto['nombre_trayecto'] ?>
+                                        <option value="<?= (int)$trayecto['numero_trayecto'] ?>">
+                                            Trayecto <?= (int)$trayecto['numero_trayecto'] ?> - <?= $h($trayecto['nombre_trayecto']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -199,14 +307,80 @@ include("includes/head.php");
             </div>
             <?php endif; ?>
             
-            <!-- Lista de Materias -->
-            <div class="card mt-4">
-                <div class="card-header">
-                    <h5>Listado de Asignaturas</h5>
+            <!-- Lista de Materias Optimizada y Filtrada -->
+            <div class="card mt-4 shadow-sm" id="listado-asignaturas">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap" style="gap:8px;">
+                    <h5 class="mb-0"><i class="fas fa-book mr-2"></i>Listado de Asignaturas</h5>
+                    <div class="d-flex align-items-center" style="gap:8px;">
+                        <span class="badge badge-light px-2 py-1">
+                            Mostrando <?= count($materias) ?> de <?= number_format($total_materias) ?> (Pág. <?= $pagina ?>/<?= $total_paginas ?>)
+                        </span>
+                        <select class="form-control form-control-sm" style="width:auto;" onchange="window.location.href=this.value;">
+                            <?php foreach ([25, 50, 100] as $lim): ?>
+                                <option value="<?= $h($buildMatUrl(['limit' => $lim, 'page' => 1])) ?>" <?= $por_pagina === $lim ? 'selected' : '' ?>>
+                                    <?= $lim ?> / pág.
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                 </div>
                 <div class="card-body">
+                    <!-- Barra de Filtros Server-Side -->
+                    <form method="GET" action="materia.php#listado-asignaturas" class="bg-light border rounded p-3 mb-3">
+                        <input type="hidden" name="limit" value="<?= $por_pagina ?>">
+                        <input type="hidden" name="page" value="1">
+                        <div class="form-row align-items-end">
+                            <div class="col-md-3 mb-2">
+                                <label class="small font-weight-bold mb-1">Buscar código o nombre:</label>
+                                <input type="text" name="q" value="<?= $h($f_q) ?>" class="form-control form-control-sm" placeholder="Ej: I1MAT, Matemática...">
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label class="small font-weight-bold mb-1">Pensum / Carrera:</label>
+                                <select name="pensum" class="form-control form-control-sm" onchange="this.form.submit()">
+                                    <option value="">Todos los pensums</option>
+                                    <?php foreach ($pensums_filtro as $pf): ?>
+                                        <option value="<?= $h($pf['pensum_origen']) ?>" <?= $f_pensum === $pf['pensum_origen'] ? 'selected' : '' ?>>
+                                            <?= $h($pf['pensum_origen']) ?> — <?= $h($pf['nombre_pensum']) ?> (<?= (int)$pf['total_mat'] ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label class="small font-weight-bold mb-1">Tipo Curricular:</label>
+                                <select name="tipo_cur" class="form-control form-control-sm" onchange="this.form.submit()">
+                                    <option value="todas" <?= $f_tipo_cur === 'todas' ? 'selected' : '' ?>>Todas</option>
+                                    <option value="R" <?= $f_tipo_cur === 'R' ? 'selected' : '' ?>>Solo Curriculares (R)</option>
+                                    <option value="modulos" <?= $f_tipo_cur === 'modulos' ? 'selected' : '' ?>>Solo Módulos (1/2/3)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label class="small font-weight-bold mb-1">Trayecto:</label>
+                                <select name="trayecto" class="form-control form-control-sm" onchange="this.form.submit()">
+                                    <option value="">Todos</option>
+                                    <?php foreach ($trayectos as $tr): ?>
+                                        <option value="<?= (int)$tr['numero_trayecto'] ?>" <?= $f_trayecto === (int)$tr['numero_trayecto'] ? 'selected' : '' ?>>
+                                            Trayecto <?= (int)$tr['numero_trayecto'] ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-1 mb-2">
+                                <label class="small font-weight-bold mb-1">Estado:</label>
+                                <select name="estado" class="form-control form-control-sm" onchange="this.form.submit()">
+                                    <option value="todas" <?= $f_estado === 'todas' ? 'selected' : '' ?>>Todas</option>
+                                    <option value="1" <?= $f_estado === '1' ? 'selected' : '' ?>>Activas</option>
+                                    <option value="0" <?= $f_estado === '0' ? 'selected' : '' ?>>Inactivas</option>
+                                </select>
+                            </div>
+                            <div class="col-md-1 mb-2 d-flex" style="gap:4px;">
+                                <button type="submit" class="btn btn-primary btn-sm flex-fill" title="Buscar"><i class="fas fa-search"></i></button>
+                                <a href="materia.php#listado-asignaturas" class="btn btn-outline-secondary btn-sm" title="Limpiar filtros"><i class="fas fa-times"></i></a>
+                            </div>
+                        </div>
+                    </form>
+
                     <div class="table-responsive">
-                        <table class="table table-striped table-hover">
+                        <table class="table table-striped table-hover table-sm align-middle">
                             <thead class="thead-dark">
                                 <tr>
                                     <th>Código</th>
@@ -223,74 +397,86 @@ include("includes/head.php");
                             </thead>
                             <tbody>
                                 <?php 
-                                // Crear un array asociativo para buscar trayectos por número
                                 $trayectos_por_numero = [];
                                 foreach ($trayectos as $trayecto) {
                                     $trayectos_por_numero[$trayecto['numero_trayecto']] = $trayecto;
                                 }
-                                
+
+                                if (empty($materias)): ?>
+                                    <tr>
+                                        <td colspan="<?= $permiso_editar ? 8 : 7 ?>" class="text-center text-muted py-4">
+                                            No se encontraron asignaturas con los filtros seleccionados.
+                                        </td>
+                                    </tr>
+                                <?php endif;
+
                                 foreach ($materias as $materia): 
-                                    // Obtener información del trayecto
                                     $trayecto_info = isset($materia['trayecto']) && isset($trayectos_por_numero[$materia['trayecto']]) 
                                         ? $trayectos_por_numero[$materia['trayecto']] 
                                         : null;
                                 ?>
                                     <tr>
-                                        <td><?= htmlspecialchars($materia['cod_materia']) ?></td>
-                                        <td><?= htmlspecialchars($materia['nombre_materia']) ?></td>
-                                        <td>
-                                            <?= isset($materia['pnf_ptf']) ? htmlspecialchars((string)$materia['pnf_ptf']) : 'No definido' ?>
-                                            <br>
-                                            <small class="text-muted">(<?= isset($materia['duracion_periodo']) ? 
-                                                htmlspecialchars($materia['duracion_periodo']) . ' periodos' : 
-                                                'No definido' ?>)</small>
+                                        <td class="text-nowrap">
+                                            <strong><?= $h($materia['cod_materia']) ?></strong>
+                                            <?php if (!empty($materia['pensum_origen'])): ?>
+                                                <span class="badge badge-light border ml-1"><?= $h($materia['pensum_origen']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if (($materia['nota_pnf'] ?? '') === 'R'): ?>
+                                                <span class="badge badge-info ml-1" title="Materia curricular definitiva">R</span>
+                                            <?php endif; ?>
                                         </td>
-                                        <td><?= $materia['creditos'] ?></td>
-                                        <td><?= $materia['horas_teoricas'] ?> / <?= $materia['horas_practicas'] ?> / <?= isset($materia['horas_laboratorio']) ? $materia['horas_laboratorio'] : 0 ?> / <?= isset($materia['horas_semanales']) ? $materia['horas_semanales'] : 0 ?></td>
-                                        <td>
+                                        <td><?= $h($materia['nombre_materia']) ?></td>
+                                        <td class="text-nowrap">
+                                            <?= !empty($materia['pnf_ptf']) ? $h($materia['pnf_ptf']) : 'PNF' ?>
+                                            <br>
+                                            <small class="text-muted">(<?= isset($materia['duracion_periodo']) ? (int)$materia['duracion_periodo'] . ' per.' : '1 per.' ?>)</small>
+                                        </td>
+                                        <td><?= (int)($materia['creditos'] ?? 0) ?></td>
+                                        <td class="text-nowrap small"><?= (int)($materia['horas_teoricas'] ?? 0) ?> / <?= (int)($materia['horas_practicas'] ?? 0) ?> / <?= (int)($materia['horas_laboratorio'] ?? 0) ?> / <?= (int)($materia['horas_semanales'] ?? 0) ?></td>
+                                        <td class="text-nowrap">
                                             <?php if ($trayecto_info): ?>
-                                                Trayecto <?= $trayecto_info['numero_trayecto'] ?><br>
-                                                <small class="text-muted"><?= $trayecto_info['nombre_trayecto'] ?></small>
+                                                Trayecto <?= (int)$trayecto_info['numero_trayecto'] ?><br>
+                                                <small class="text-muted"><?= $h($trayecto_info['nombre_trayecto']) ?></small>
                                             <?php else: ?>
-                                                <span class="text-muted">No asignado</span>
+                                                <span class="text-muted">Trayecto <?= (int)($materia['trayecto'] ?? 0) ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <span class="badge badge-<?= $materia['activa'] ? 'success' : 'danger' ?>">
-                                                <?= $materia['activa'] ? 'Activa' : 'Inactiva' ?>
+                                            <span class="badge badge-<?= !empty($materia['activa']) ? 'success' : 'danger' ?>">
+                                                <?= !empty($materia['activa']) ? 'Activa' : 'Inactiva' ?>
                                             </span>
                                         </td>
                                         <?php if (tienePermiso('editar_materia')): ?>
-                                            <td>
+                                            <td class="text-nowrap">
                                                 <button type="button" class="btn btn-sm btn-warning" 
                                                         data-toggle="modal" data-target="#modalEditar" 
-                                                        data-id="<?= $materia['id_materia'] ?>" 
-                                                        data-codigo="<?= htmlspecialchars($materia['cod_materia']) ?>" 
-                                                        data-nombre="<?= htmlspecialchars($materia['nombre_materia']) ?>" 
-                                                        data-pnf="<?= $materia['pnf_ptf'] ?>" 
-                                                        data-creditos="<?= $materia['creditos'] ?>" 
-                                                        data-activa="<?= $materia['activa'] ? '1' : '0' ?>" 
-                                                        data-teoricas="<?= $materia['horas_teoricas'] ?>" 
-                                                            data-practicas="<?= $materia['horas_practicas'] ?>" 
-                                                            data-laboratorio="<?= isset($materia['horas_laboratorio']) ? $materia['horas_laboratorio'] : 0 ?>"
-                                                            data-semanales="<?= isset($materia['horas_semanales']) ? $materia['horas_semanales'] : 0 ?>"
-                                                        data-duracion="<?= isset($materia['duracion_periodo']) ? $materia['duracion_periodo'] : '1' ?>"
-                                                        data-trayecto="<?= isset($materia['trayecto']) ? $materia['trayecto'] : '' ?>">
+                                                        data-id="<?= (int)$materia['id_materia'] ?>" 
+                                                        data-codigo="<?= $h($materia['cod_materia']) ?>" 
+                                                        data-nombre="<?= $h($materia['nombre_materia']) ?>" 
+                                                        data-pnf="<?= $h($materia['pnf_ptf'] ?? 'PNF') ?>" 
+                                                        data-creditos="<?= (int)($materia['creditos'] ?? 0) ?>" 
+                                                        data-activa="<?= !empty($materia['activa']) ? '1' : '0' ?>" 
+                                                        data-teoricas="<?= (int)($materia['horas_teoricas'] ?? 0) ?>" 
+                                                        data-practicas="<?= (int)($materia['horas_practicas'] ?? 0) ?>" 
+                                                        data-laboratorio="<?= (int)($materia['horas_laboratorio'] ?? 0) ?>" 
+                                                        data-semanales="<?= (int)($materia['horas_semanales'] ?? 0) ?>" 
+                                                        data-duracion="<?= (int)($materia['duracion_periodo'] ?? 1) ?>" 
+                                                        data-trayecto="<?= $h($materia['trayecto'] ?? '') ?>">
                                                     <i class="fas fa-edit"></i> Editar
                                                 </button>
                                                 
-                                                <a href="carrera_materias.php?id_materia=<?= intval($materia['id_materia']) ?>" 
+                                                <a href="carrera_materias.php?id_materia=<?= (int)$materia['id_materia'] ?>" 
                                                    class="btn btn-sm btn-info" title="Relacionar con Carrera (versión/año)">
                                                     <i class="fas fa-link"></i> Relacionar
                                                 </a>
 
-                                                <button type="button" class="btn btn-sm btn-<?= $materia['activa'] ? 'danger' : 'success' ?>" 
+                                                <button type="button" class="btn btn-sm btn-<?= !empty($materia['activa']) ? 'danger' : 'success' ?>" 
                                                         data-toggle="modal" data-target="#modalDeshabilitar" 
-                                                        data-id="<?= $materia['id_materia'] ?>" 
-                                                        data-nombre="<?= htmlspecialchars($materia['nombre_materia']) ?>" 
-                                                        data-estado="<?= $materia['activa'] ? 'activa' : 'inactiva' ?>">
-                                                    <i class="fas fa-<?= $materia['activa'] ? 'times' : 'check' ?>"></i> 
-                                                    <?= $materia['activa'] ? 'Deshabilitar' : 'Habilitar' ?>
+                                                        data-id="<?= (int)$materia['id_materia'] ?>" 
+                                                        data-nombre="<?= $h($materia['nombre_materia']) ?>" 
+                                                        data-estado="<?= !empty($materia['activa']) ? 'activa' : 'inactiva' ?>">
+                                                    <i class="fas fa-<?= !empty($materia['activa']) ? 'times' : 'check' ?>"></i> 
+                                                    <?= !empty($materia['activa']) ? 'Deshabilitar' : 'Habilitar' ?>
                                                 </button>
                                             </td>
                                         <?php endif; ?>
@@ -299,6 +485,33 @@ include("includes/head.php");
                             </tbody>
                         </table>
                     </div>
+
+                    <?php if ($total_paginas > 1): ?>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap mt-3">
+                            <small class="text-muted">
+                                Página <strong><?= $pagina ?></strong> de <strong><?= $total_paginas ?></strong> (<?= number_format($total_materias) ?> asignaturas)
+                            </small>
+                            <nav aria-label="Paginación asignaturas">
+                                <ul class="pagination pagination-sm mb-0">
+                                    <li class="page-item <?= $pagina <= 1 ? 'disabled' : '' ?>">
+                                        <a class="page-link" href="<?= $h($buildMatUrl(['page' => max(1, $pagina - 1)])) ?>">&laquo; Anterior</a>
+                                    </li>
+                                    <?php
+                                    $pIni = max(1, $pagina - 2);
+                                    $pFin = min($total_paginas, $pagina + 2);
+                                    for ($pN = $pIni; $pN <= $pFin; $pN++):
+                                    ?>
+                                        <li class="page-item <?= $pN === $pagina ? 'active' : '' ?>">
+                                            <a class="page-link" href="<?= $h($buildMatUrl(['page' => $pN])) ?>"><?= $pN ?></a>
+                                        </li>
+                                    <?php endfor; ?>
+                                    <li class="page-item <?= $pagina >= $total_paginas ? 'disabled' : '' ?>">
+                                        <a class="page-link" href="<?= $h($buildMatUrl(['page' => min($total_paginas, $pagina + 1)])) ?>">Siguiente &raquo;</a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

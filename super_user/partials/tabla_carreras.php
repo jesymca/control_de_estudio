@@ -12,15 +12,32 @@ try {
     $carreras = []; // Array vacío para evitar errores en la vista
     echo '<div class="alert alert-danger">Error al cargar los datos. Por favor intente nuevamente.</div>';
 }
+// Pre-cargar todas las mallas con su conteo de materias en una sola consulta
+$mallasPorCarrera = [];
+$resMallas = $db->query("
+    SELECT ml.id_malla, ml.id_carrera, ml.codigo_malla, ml.anio, ml.descripcion,
+           COUNT(mm.id) AS total_materias
+    FROM mallas ml
+    LEFT JOIN malla_materia mm ON mm.id_malla = ml.id_malla
+    GROUP BY ml.id_malla, ml.id_carrera, ml.codigo_malla, ml.anio, ml.descripcion
+    ORDER BY (ml.codigo_malla LIKE '%-PNF') DESC, total_materias DESC, ml.anio DESC
+");
+if ($resMallas) {
+    while ($mRow = $resMallas->fetch_assoc()) {
+        $cid = (int)$mRow['id_carrera'];
+        $mallasPorCarrera[$cid][] = $mRow;
+    }
+}
 ?>
 
 <div class="table-responsive">
-    <table class="table table-striped table-hover">
+    <table class="table table-striped table-hover align-middle">
         <thead class="thead-dark">
             <tr>
                 <th>ID</th>
                 <th>Nombre</th>
                 <th>Código</th>
+                <th>Mallas Curriculares</th>
                 <th>Estado</th>
                 <th>Acciones</th>
             </tr>
@@ -28,20 +45,49 @@ try {
         <tbody>
             <?php if (!empty($carreras)): ?>
                 <?php foreach ($carreras as $carrera): ?>
+                <?php
+                    $cid = (int)$carrera['id_carrera'];
+                    $mallasCar = $mallasPorCarrera[$cid] ?? [];
+                    $mallaPrincipalId = !empty($mallasCar) ? (int)$mallasCar[0]['id_malla'] : 0;
+                ?>
                 <tr>
                     <td><?= htmlspecialchars($carrera['id_carrera']) ?></td>
-                    <td><?= htmlspecialchars($carrera['nombre_carrera']) ?></td>
-                    <td><?= htmlspecialchars($carrera['cod_carrera']) ?></td>
+                    <td class="font-weight-bold"><?= htmlspecialchars($carrera['nombre_carrera']) ?></td>
+                    <td>
+                        <?= htmlspecialchars($carrera['cod_carrera']) ?>
+                        <?php if (!empty($carrera['cod_pensum'])): ?>
+                            <span class="badge badge-light border ml-1"><?= htmlspecialchars($carrera['cod_pensum']) ?></span>
+                        <?php endif; ?>
+                    </td>
+                    <td style="min-width:250px;">
+                        <?php if (!empty($mallasCar)): ?>
+                            <form method="POST" action="ver_pensum.php" class="m-0 d-flex align-items-center" style="gap:6px;">
+                                <input type="hidden" name="id_carrera" value="<?= $cid ?>">
+                                <select name="id_malla" class="form-control form-control-sm" onchange="if(this.value) this.form.submit();">
+                                    <option value="">-- Ver malla (<?= count($mallasCar) ?> disp.) --</option>
+                                    <?php foreach ($mallasCar as $ml): ?>
+                                        <option value="<?= (int)$ml['id_malla'] ?>">
+                                            <?= htmlspecialchars($ml['codigo_malla']) ?>
+                                            <?= !empty($ml['anio']) ? ' (' . (int)$ml['anio'] . ')' : '' ?>
+                                            — <?= (int)$ml['total_materias'] ?> mat.
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </form>
+                        <?php else: ?>
+                            <span class="text-muted small">Sin mallas registradas</span>
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <span class="badge badge-<?= $carrera['activa'] ? 'success' : 'secondary' ?>">
                             <?= $carrera['activa'] ? 'Activa' : 'Inactiva' ?>
                         </span>
                     </td>
-                    <td>
+                    <td class="text-nowrap">
 
                     <?php if (tienePermiso('gestionar_carrera')): ?>
                         <button class="btn btn-sm btn-warning btn-editar" 
-                                data-id="<?= intval($carrera['id_carrera']) ?>" 
+                                data-id="<?= $cid ?>" 
                                 onclick="cargarModalEditar(this)">
                             <i class="fas fa-edit"></i> Editar
                         </button>
@@ -50,53 +96,34 @@ try {
                         <?php if ($carrera['activa']): ?>
                             <?php if (tienePermiso('gestionar_carrera')): ?>
                             <button class="btn btn-sm btn-danger btn-cambiar-estado" 
-                                    data-id="<?= $carrera['id_carrera'] ?>" 
+                                    data-id="<?= $cid ?>" 
                                     data-accion="desactivar">
                                 <i class="fas fa-toggle-off"></i> Desactivar
                             </button>
                             <?php endif; ?>
                         <?php else: ?>
                             <button class="btn btn-sm btn-success btn-cambiar-estado" 
-                                    data-id="<?= $carrera['id_carrera'] ?>" 
+                                    data-id="<?= $cid ?>" 
                                     data-accion="activar">
                                 <i class="fas fa-toggle-on"></i> Activar
                             </button>
                         <?php endif; ?>
                         
-                        <a href="ver_pensum.php?id_carrera=<?= $carrera['id_carrera'] ?>" 
+                        <a href="ver_pensum.php?id_carrera=<?= $cid ?><?= $mallaPrincipalId > 0 ? '&id_malla=' . $mallaPrincipalId : '' ?>" 
                            class="btn btn-sm btn-info">
                             <i class="fas fa-book"></i> Ver Pensum
                         </a>
 
-                        <a href="duplicar_carrera.php?id=<?= intval($carrera['id_carrera']) ?>" 
-                           class="btn btn-sm btn-outline-primary ml-1" title="Crear versión de esta carrera">
+                        <a href="duplicar_carrera.php?id=<?= $cid ?>" 
+                           class="btn btn-sm btn-outline-primary ml-1" title="Crear nueva malla/versión de esta carrera">
                             <i class="fas fa-copy"></i> Duplicar
                         </a>
-
-                        <?php // Mostrar selector de versiones (usar id_version para navegación precisa) ?>
-                        <?php $versions = obtenerVersionesPorCodigoCarrera($carrera['cod_carrera']); ?>
-                        <?php if (!empty($versions) || true): // siempre mostrar selector para incluir la versión base ?>
-                            <?php $cbase = obtenerCarreraPorId(intval($carrera['id_carrera'])); $base_year = !empty($cbase['created_at']) ? date('Y', strtotime($cbase['created_at'])) : ''; ?>
-                            <select class="form-control form-control-sm d-inline-block ml-2" style="width:auto; display:inline-block;" 
-                                    onchange="if(this.value){ if(this.value.charAt(0)=='c'){ window.location.href='ver_pensum.php?id_carrera='+this.value.substring(1); } else { window.location.href='ver_pensum.php?id_version='+this.value; } }">
-                                <option value="">Versión (Año)</option>
-                                <?php if (!empty($base_year)): ?>
-                                    <option value="c<?= intval($carrera['id_carrera']) ?>"><?= htmlspecialchars($base_year) ?> (Actual)</option>
-                                <?php else: ?>
-                                    <option value="c<?= intval($carrera['id_carrera']) ?>">Actual</option>
-                                <?php endif; ?>
-                                <?php foreach ($versions as $v): ?>
-                                    <?php $vyear = !empty($v['fecha_vigencia']) ? date('Y', strtotime($v['fecha_vigencia'])) : ($v['anio'] ?? ''); ?>
-                                    <option value="<?= intval($v['id_version']) ?>"><?= htmlspecialchars($vyear) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        <?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="5" class="text-center">No hay carreras registradas</td>
+                    <td colspan="6" class="text-center">No hay carreras registradas</td>
                 </tr>
             <?php endif; ?>
         </tbody>

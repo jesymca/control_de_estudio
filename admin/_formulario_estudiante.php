@@ -436,7 +436,6 @@ $fechaSolicitud = date('Y-m-d');
                 </div>
             </div>
         </div>
-    </div>
 
     <!-- Sección 4: Ubicación y Vivienda -->
     <h5 class="mb-3"><i class="fas fa-home mr-2"></i> Vivienda</h5>

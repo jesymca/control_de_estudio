@@ -346,19 +346,23 @@ $rows = [];
 if ($resRows && $resRows->num_rows > 0) {
     $hoy = new DateTime();
     while ($row = $resRows->fetch_assoc()) {
-        // Calcular edad
+        // Calcular fecha de nacimiento formateada y edad dinámica (se actualiza automáticamente cada año)
         $edad = '';
+        $fechaNacFmt = '';
         $esMenor = false;
         if (!empty($row['fecha_nac']) && $row['fecha_nac'] !== '0000-00-00') {
             try {
                 $fechaNac = new DateTime($row['fecha_nac']);
+                $fechaNacFmt = $fechaNac->format('d/m/Y');
                 $edad = $fechaNac->diff($hoy)->y;
                 $esMenor = ($edad < 18);
             } catch (Exception $e) {
                 $edad = '';
+                $fechaNacFmt = '';
                 $esMenor = false;
             }
         }
+        $row['fecha_nac_fmt'] = $fechaNacFmt;
         $row['edad'] = $edad;
         $row['es_menor'] = $esMenor;
 
@@ -455,7 +459,14 @@ if (empty($rows)) {
                 <?php echo htmlspecialchars($estudiante['genero'] ?? ''); ?>
                 <?php if ($esFemenino && $estaEmbarazada): ?><span class="badge bg-info ms-1" title="Embarazada">🤰</span><?php endif; ?>
             </td>
-            <td><?php echo $edad; ?></td>
+            <td class="text-nowrap">
+                <?php if (!empty($estudiante['fecha_nac_fmt'])): ?>
+                    <div><?php echo htmlspecialchars($estudiante['fecha_nac_fmt']); ?></div>
+                    <small class="text-muted">(<?php echo (int)$edad; ?> años)</small>
+                <?php else: ?>
+                    <span class="text-muted small">No registrada</span>
+                <?php endif; ?>
+            </td>
             <td><?php echo htmlspecialchars($estudiante['edo_civil'] ?? ''); ?></td>
             <td><?php echo htmlspecialchars($estadoGeo); ?></td>
             <td><?php echo htmlspecialchars($ciudad); ?></td>

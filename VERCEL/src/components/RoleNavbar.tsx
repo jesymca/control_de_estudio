@@ -52,6 +52,31 @@ export default function RoleNavbar({
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
+          {(user.roles?.isAdmin || user.roles?.isSuperUser) && (
+            <nav className="hidden lg:flex items-center gap-2">
+              <Link
+                href="/pnf-certificaciones"
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                  activeModule === 'pnf-certificaciones'
+                    ? 'bg-cyan-600 text-white border-cyan-700'
+                    : 'bg-cyan-50 text-cyan-800 border-cyan-200 hover:bg-cyan-100'
+                }`}
+              >
+                Certificaciones PNF
+              </Link>
+              <Link
+                href="/acciones-rapidas"
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                  activeModule === 'acciones-rapidas'
+                    ? 'bg-amber-600 text-white border-amber-700'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                Acciones Rápidas
+              </Link>
+            </nav>
+          )}
+
           {/* Badge del Perfil Activo */}
           <div className="flex items-center gap-2">
             <span

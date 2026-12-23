@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPTPC — Notas Certificadas y Egresados PNF</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a365d;
+      --accent: #2b6cb0;
+      --success: #22543d;
+      --success-bg: #c6f6d5;
+      --border: #e2e8f0;
+      --text: #1a202c;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    header span { font-size: 0.85rem; opacity: 0.85; }
+    main { max-width: 1240px; margin: 24px auto; padding: 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: #2f855a; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .stats-pill {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th, td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+    tr:hover td { background: #f8fafc; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .empty { text-align: center; padding: 36px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>UPTPC — Sistema de Egresados y Notas Certificadas (PNF)</h1>
+      <span>Validación académica automatizada · Condición: COMPLETO</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="filters">
+        <div>
+          <label for="pensum">PNF / Carrera</label>
+          <select id="pensum">
+            <option value="">Todos los PNF</option>
+          </select>
+        </div>
+        <div>
+          <label for="nivel">Tipo de Salida</label>
+          <select id="nivel">
+            <option value="TSU">TSU (Técnico Superior Universitario)</option>
+            <option value="SUP">Ingeniería / Licenciatura</option>
+          </select>
+        </div>
+        <div>
+          <label for="lapso">Últ. Lapso Cursado (Filtro)</label>
+          <input type="text" id="lapso" placeholder="Todos los lapsos" />
+        </div>
+        <div>
+          <label for="cedula">Cédula o Nombre</label>
+          <input type="text" id="cedula" placeholder="Ej. V28182295" />
+        </div>
+        <div>
+          <label for="lapsoGrado">Acto / Período de Grado</label>
+          <input type="text" id="lapsoGrado" value="2026-2" placeholder="2026-2" />
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;padding-bottom:8px;">
+          <input type="checkbox" id="soloGrado" style="width:auto;" />
+          <label for="soloGrado" style="margin:0;cursor:pointer;">Solo Solicitud Grado</label>
+        </div>
+        <div>
+          <button class="btn-primary" id="btnBuscar" style="width:100%;">Consultar Egresados</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="stats-pill" id="statusText">Presiona "Consultar Egresados" para listar estudiantes en condición COMPLETO.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" id="btnGradoPdf" style="background:#6b46c1;">Listado Grado PDF (<span id="gradoCount">0</span>)</button>
+          <button class="btn-primary" id="btnGradoSecretariaPdf" style="background:#be185d;">Listado Secretaría PDF</button>
+          <button class="btn-primary" id="btnGradoIraCarrera" style="background:#4338ca;">Posición IRA x Carrera</button>
+          <button class="btn-primary" id="btnGradoMenciones" style="background:#d97706;">Menciones Honoríficas</button>
+          <button class="btn-primary" id="btnCustomActo" style="background:#0369a1;">Reporte Acto (Elegir PNF/IRA)</button>
+          <button class="btn-primary" id="btnPtfInscripcion" style="background:#0e7490;">Inscripción PTF (AXC/RXC)</button>
+          <button class="btn-primary" id="btnGradoCsv" style="background:#0f766e;">Listado Excel</button>
+          <button class="btn-primary" id="btnGradoZip" style="background:#b45309;">ZIP Notas x Carrera</button>
+          <button class="btn-primary" id="btnGradoServZip" style="background:#0d9488;">ZIP Serv. Com. x Carrera</button>
+          <button class="btn-primary" id="btnGradoUbicZip" style="background:#7c3aed;">ZIP Ubicación x Carrera</button>
+          <button class="btn-success" id="btnZip" disabled>Descargar Lote ZIP (0)</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="chkAll" /></th>
+              <th>Cédula</th>
+              <th>Apellidos y Nombres</th>
+              <th>PNF</th>
+              <th>Salida</th>
+              <th>Núcleo</th>
+              <th>Últ. Lapso</th>
+              <th>UC</th>
+              <th>IRA</th>
+              <th>Condición</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="11" class="empty">Sin resultados cargados.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const pensumSel = document.getElementById('pensum');
+    const nivelSel = document.getElementById('nivel');
+    const lapsoInp = document.getElementById('lapso');
+    const cedulaInp = document.getElementById('cedula');
+    const lapsoGradoInp = document.getElementById('lapsoGrado');
+    const soloGradoChk = document.getElementById('soloGrado');
+    const gradoCountEl = document.getElementById('gradoCount');
+    const btnBuscar = document.getElementById('btnBuscar');
+    const btnZip = document.getElementById('btnZip');
+    const chkAll = document.getElementById('chkAll');
+    const tbody = document.getElementById('tbody');
+    const statusText = document.getElementById('statusText');
+
+    let currentRows = [];
+
+    function apiUrl(path) {
+      return `/api/pnf/${path.replace(/^\/+/, "")}`;
+    }
+
+    async function loadMeta() {
+      const res = await fetch(apiUrl('api/metadata'));
+      const data = await res.json();
+      for (const [code, info] of Object.entries(data.pnfs)) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = `${code} — ${info.nombre} (${info.regimen})`;
+        pensumSel.appendChild(opt);
+      }
+      refreshGradoCount();
+    }
+
+    async function refreshGradoCount() {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const res = await fetch(apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&format=json`));
+      const data = await res.json();
+      gradoCountEl.textContent = (data.items || []).length;
+    }
+
+    function updateZipBtn() {
+      const checked = document.querySelectorAll('.row-chk:checked').length;
+      btnZip.disabled = checked === 0;
+      btnZip.textContent = `Descargar Lote ZIP (${checked})`;
+    }
+
+    async function toggleGrado(cedula, pensum, nivel, newState, btnEl, modalidad = 'Acto de Grado') {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const res = await fetch(apiUrl('api/grado/toggle'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cedula, pensum, nivel, lapso_grado: lap, marcado: newState, modalidad })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        gradoCountEl.textContent = data.grado_count;
+        const row = currentRows.find(x => x.cedula === cedula && x.pensum === pensum && x.nivel === nivel);
+        if (row) {
+          row.solicito_grado = !!newState;
+          row.modalidad_grado = newState ? (data.modalidad || modalidad) : '';
+          renderTable(currentRows, []);
+        } else {
+          search();
+        }
+      }
+    }
+
+    async function search() {
+      btnBuscar.disabled = true;
+      statusText.textContent = 'Validando historiales académicos...';
+      tbody.innerHTML = '<tr><td colspan="11" class="empty">Consultando base de datos indexada...</td></tr>';
+
+      const params = new URLSearchParams({
+        pensum: pensumSel.value,
+        nivel: nivelSel.value,
+        lapso: lapsoInp.value.trim(),
+        cedula: cedulaInp.value.trim(),
+        lapso_grado: lapsoGradoInp.value.trim() || '2026-2',
+        solo_grado: soloGradoChk.checked ? '1' : '0',
+        limit: '200'
+      });
+
+      try {
+        const res = await fetch(apiUrl('api/graduates?' + params.toString()));
+        const data = await res.json();
+        currentRows = data.graduates || [];
+        if (typeof data.grado_count === 'number') gradoCountEl.textContent = data.grado_count;
+        renderTable(currentRows, data.diagnostics || []);
+        statusText.textContent = `Se encontraron ${currentRows.length} egresados en condición COMPLETO (tiempo: ${data.elapsed_ms} ms).`;
+      } catch (e) {
+        statusText.textContent = 'Error consultando el servidor.';
+        tbody.innerHTML = '<tr><td colspan="11" class="empty">Error de conexión.</td></tr>';
+      } finally {
+        btnBuscar.disabled = false;
+        chkAll.checked = false;
+        updateZipBtn();
+      }
+    }
+
+    function renderTable(rows, diagnostics = []) {
+      if (!rows.length) {
+        if (diagnostics.length) {
+          tbody.innerHTML = diagnostics.map(d => {
+            if (d.other_complete) {
+              const marked = !!d.other_solicito_grado;
+              const oMod = d.other_modalidad_grado || 'Acto de Grado';
+              const isActo = marked && oMod !== 'Secretaría';
+              const isSec = marked && oMod === 'Secretaría';
+              return `
+                <tr>
+                  <td colspan="12" style="background:#ecfdf5; color:#065f46; padding:14px; border-left:4px solid #10b981;">
+                    <strong>${d.cedula} — ${d.nombre}</strong> (${d.pensum} ${d.pnf_nombre})<br/>
+                    No aplica para <strong>${d.nivel}</strong>, pero está <strong>COMPLETO</strong> en <strong>${d.other_titulo} (${d.other_nivel})</strong>.
+                    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                      <button class="btn-sm" style="background:${isActo ? '#15803d' : '#e2e8f0'};color:${isActo ? '#fff' : '#334155'};" onclick="toggleGrado('${d.cedula}','${d.pensum}','${d.other_nivel}', ${!isActo}, this, 'Acto de Grado')">${isActo ? '✓ Acto de Grado' : 'Acto de Grado'}</button>
+                      <button class="btn-sm" style="background:${isSec ? '#be185d' : '#e2e8f0'};color:${isSec ? '#fff' : '#334155'};" onclick="toggleGrado('${d.cedula}','${d.pensum}','${d.other_nivel}', ${!isSec}, this, 'Secretaría')">${isSec ? '✓ Secretaría' : 'Secretaría'}</button>
+                      <button class="btn-sm" style="background:#475569;color:#fff;" onclick="showHistory('${d.cedula}','${d.pensum}','${d.other_nivel}')">Historial</button>
+                      <a href="${apiUrl(`api/pdf?cedula=${encodeURIComponent(d.cedula)}&pensum=${encodeURIComponent(d.pensum)}&nivel=${encodeURIComponent(d.other_nivel)}`)}" target="_blank">
+                        <button class="btn-primary btn-sm">Descargar PDF (${d.other_titulo})</button>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }
+            const altHint = (!d.other_complete && d.other_missing_count > 0 && d.other_missing_count < d.missing_count)
+              ? `<br/><span style="color:#1e40af;font-size:0.82rem;"><strong>En ${d.other_titulo} (${d.other_nivel})</strong> solo le faltan (${d.other_missing_count}): ${d.other_missing.join(' | ')}</span>`
+              : '';
+            const sv = d.txc_malla1_saved || {};
+            const m1Box = d.txc_malla1_eligible ? `
+              <div style="margin-top:10px;padding:10px;background:#fff;border:1px solid #f59e0b;border-radius:6px;color:#1e293b;">
+                <div style="font-weight:700;font-size:0.85rem;margin-bottom:6px;color:#92400e;">
+                  TXC Malla 1 (≤ 2016) — Cargar Nota, Lapso y Sección de las 3 materias reemplazadas:
+                </div>
+                <div style="display:grid;grid-template-columns:1.5fr 80px 100px 90px;gap:6px;align-items:center;font-size:0.82rem;">
+                  <strong>Materia (Malla 1)</strong><strong>Nota</strong><strong>Lapso</strong><strong>Sección</strong>
+                  <span><strong>COMPUTACIÓN</strong> <span style="color:#64748b;">(por TRAXC)</span></span>
+                  <input type="text" id="m1_${d.cedula}_TAXC_nota" value="${(sv.TAXC && sv.TAXC.nota) || ''}" placeholder="10-20" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TAXC_lapso" value="${(sv.TAXC && sv.TAXC.lapso) || ''}" placeholder="2015-2" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TAXC_sec" value="${(sv.TAXC && sv.TAXC.seccion) || ''}" placeholder="50" style="padding:4px 6px;" />
+                  <span><strong>ESTADÍSTICA</strong> <span style="color:#64748b;">(por TRAYC)</span></span>
+                  <input type="text" id="m1_${d.cedula}_TAYC_nota" value="${(sv.TAYC && sv.TAYC.nota) || ''}" placeholder="10-20" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TAYC_lapso" value="${(sv.TAYC && sv.TAYC.lapso) || ''}" placeholder="2015-2" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TAYC_sec" value="${(sv.TAYC && sv.TAYC.seccion) || ''}" placeholder="50" style="padding:4px 6px;" />
+                  <span><strong>MECANISMO</strong> <span style="color:#64748b;">(por TRBDC)</span></span>
+                  <input type="text" id="m1_${d.cedula}_TBDC_nota" value="${(sv.TBDC && sv.TBDC.nota) || ''}" placeholder="10-20" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TBDC_lapso" value="${(sv.TBDC && sv.TBDC.lapso) || ''}" placeholder="2015-2" style="padding:4px 6px;" />
+                  <input type="text" id="m1_${d.cedula}_TBDC_sec" value="${(sv.TBDC && sv.TBDC.seccion) || ''}" placeholder="50" style="padding:4px 6px;" />
+                </div>
+                <div style="margin-top:8px;">
+                  <button class="btn-primary btn-sm" style="background:#0f766e;" onclick="saveMalla1('${d.cedula}')">Guardar Malla 1 y Evaluar</button>
+                </div>
+              </div>` : '';
+            return `
+              <tr>
+                <td colspan="12" style="background:#fffbeb; color:#92400e; padding:14px;">
+                  <strong>${d.cedula} — ${d.nombre}</strong> (${d.pensum} ${d.pnf_nombre} · ${d.nivel})<br/>
+                  Condición actual: <strong>${d.condicion}</strong> · Materias pendientes (${d.missing_count}):
+                  <span style="font-size:0.82rem;">${d.missing.join(' | ')}${d.missing_count > d.missing.length ? ' ...' : ''}</span>${altHint}${m1Box}
+                </td>
+              </tr>
+            `;
+          }).join('');
+          return;
+        }
+        tbody.innerHTML = '<tr><td colspan="12" class="empty">No se encontraron estudiantes en condición COMPLETO con esos filtros.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r, idx) => {
+        const marked = !!r.solicito_grado;
+        const lapG = encodeURIComponent(lapsoGradoInp.value.trim() || '2026-2');
+        const btnT04 = r.has_full_t0_t4
+          ? `<a href="${apiUrl(`api/pdf?cedula=${encodeURIComponent(r.cedula)}&pensum=${encodeURIComponent(r.pensum)}&nivel=${encodeURIComponent(r.nivel)}&completo=1`)}" target="_blank"><button class="btn-sm" style="background:#1e40af;color:#fff;margin-left:3px;" title="Notas Certificadas T0-T4">PDF T0-T4</button></a>`
+          : '';
+        const btnServ = r.nivel === 'TSU'
+          ? `<a href="${apiUrl(`api/constancia?tipo=servicio&cedula=${encodeURIComponent(r.cedula)}&pensum=${encodeURIComponent(r.pensum)}&nivel=TSU`)}" target="_blank"><button class="btn-sm" style="background:#0d9488;color:#fff;margin-left:3px;" title="Solvencia Servicio Comunitario">Serv. Com.</button></a>`
+          : '';
+        const btnUbic = `<a href="${apiUrl(`api/constancia?tipo=ubicacion&cedula=${encodeURIComponent(r.cedula)}&pensum=${encodeURIComponent(r.pensum)}&nivel=${encodeURIComponent(r.nivel)}&lapso_grado=${lapG}`)}" target="_blank"><button class="btn-sm" style="background:#7c3aed;color:#fff;margin-left:3px;" title="Constancia Ubicación y Rango">Ubicación</button></a>`;
+        const btnPros = r.is_transicion_prosecucion
+          ? `<a href="${apiUrl(`api/constancia?tipo=prosecucion&cedula=${encodeURIComponent(r.cedula)}&pensum=${encodeURIComponent(r.pensum)}&nivel=SUP`)}" target="_blank"><button class="btn-sm" style="background:#b45309;color:#fff;margin-left:3px;" title="Certificación de Prosecución">Prosecución</button></a>`
+          : '';
+        const btnM1 = r.has_malla1_txc
+          ? `<button class="btn-sm" style="background:#f59e0b;color:#fff;margin-left:3px;" onclick='openMalla1Modal(${JSON.stringify(r.cedula)}, ${JSON.stringify(r.malla1_txc_saved || {})})' title="Editar notas Malla 1 TXC">Malla 1</button>`
+          : '';
+        const nuc = r.nucleo || 'Núcleo Puerto Cabello';
+        const nucBadge = nuc.includes('COEF')
+          ? `<span class="badge" style="background:#dbeafe;color:#1e40af;">${nuc}</span>`
+          : `<span style="font-size:0.78rem;color:#475569;">${nuc}</span>`;
+        const mencBadge = r.mencion_honorifica
+          ? `<br/><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:2px;display:inline-block;">★ ${r.mencion_honorifica}</span>`
+          : '';
+        return `
+        <tr>
+          <td><input type="checkbox" class="row-chk" data-idx="${idx}" /></td>
+          <td class="num">${r.cedula}</td>
+          <td>${r.nombre}</td>
+          <td>${r.pensum} — ${r.pnf_nombre}</td>
+          <td>${r.titulo}</td>
+          <td>${nucBadge}</td>
+          <td class="num">${r.max_lapso}</td>
+          <td class="num">${r.uc_total}</td>
+          <td class="num">${r.ira_historico.toFixed(3)}</td>
+          <td><span class="badge">COMPLETO</span>${mencBadge}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-sm" style="background:${(marked && (r.modalidad_grado || 'Acto de Grado') !== 'Secretaría') ? '#15803d' : '#e2e8f0'};color:${(marked && (r.modalidad_grado || 'Acto de Grado') !== 'Secretaría') ? '#fff' : '#334155'};margin-right:3px;" onclick="toggleGrado('${r.cedula}','${r.pensum}','${r.nivel}', ${!(marked && (r.modalidad_grado || 'Acto de Grado') !== 'Secretaría')}, this, 'Acto de Grado')">${(marked && (r.modalidad_grado || 'Acto de Grado') !== 'Secretaría') ? '✓ Acto de Grado' : 'Acto de Grado'}</button>
+            <button class="btn-sm" style="background:${(marked && r.modalidad_grado === 'Secretaría') ? '#be185d' : '#e2e8f0'};color:${(marked && r.modalidad_grado === 'Secretaría') ? '#fff' : '#334155'};margin-right:3px;" onclick="toggleGrado('${r.cedula}','${r.pensum}','${r.nivel}', ${!(marked && r.modalidad_grado === 'Secretaría')}, this, 'Secretaría')">${(marked && r.modalidad_grado === 'Secretaría') ? '✓ Secretaría' : 'Secretaría'}</button>
+            <button class="btn-sm" style="background:#475569;color:#fff;margin-right:3px;" onclick="showHistory('${r.cedula}','${r.pensum}','${r.nivel}')">Historial</button>
+            <a href="${apiUrl(`api/pdf?cedula=${encodeURIComponent(r.cedula)}&pensum=${encodeURIComponent(r.pensum)}&nivel=${encodeURIComponent(r.nivel)}`)}" target="_blank">
+              <button class="btn-primary btn-sm">PDF</button>
+            </a>${btnT04}${btnServ}${btnUbic}${btnPros}${btnM1}
+          </td>
+        </tr>
+      `;}).join('');
+
+      document.querySelectorAll('.row-chk').forEach(c => c.addEventListener('change', updateZipBtn));
+    }
+
+    document.getElementById('btnGradoPdf').addEventListener('click', () => {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      window.open(apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&mode=alpha&format=pdf`), '_blank');
+    });
+    document.getElementById('btnGradoSecretariaPdf').addEventListener('click', () => {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const pen = pensumSel.value || '';
+      window.open(apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&pensum=${encodeURIComponent(pen)}&mode=alpha&modalidad=${encodeURIComponent('Secretaría')}&format=pdf`), '_blank');
+    });
+    document.getElementById('btnGradoIraCarrera').addEventListener('click', () => {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      window.open(apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&mode=ira_carrera&format=pdf`), '_blank');
+    });
+    document.getElementById('btnGradoMenciones').addEventListener('click', () => {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const pen = pensumSel.value || '';
+      window.open(apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&pensum=${encodeURIComponent(pen)}&mode=menciones&format=pdf`), '_blank');
+    });
+    document.getElementById('btnGradoCsv').addEventListener('click', () => {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      window.location.href = apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&mode=ira_carrera&format=csv`);
+    });
+    document.getElementById('btnGradoZip').addEventListener('click', function () {
+      downloadConstanciaZip('notas', this);
+    });
+
+    async function downloadConstanciaZip(tipo, btn) {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const pen = pensumSel.value || '';
+      const niv = tipo === 'servicio' ? 'TSU' : (nivelSel.value || '');
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Generando ZIP...';
+      try {
+        const tipoParam = tipo === 'notas' ? '' : `&tipo=${encodeURIComponent(tipo)}`;
+        const q = `lapso_grado=${encodeURIComponent(lap)}&pensum=${encodeURIComponent(pen)}&nivel=${encodeURIComponent(niv)}&format=zip${tipoParam}`;
+        const res = await fetch(apiUrl(`api/grado/reporte?${q}`));
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'No se pudo generar el ZIP');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const prefix = tipo === 'servicio' ? 'servicio_comunitario' : (tipo === 'ubicacion' ? 'ubicacion_rango' : 'notas_certificadas');
+        a.download = `${prefix}_${pen || 'TODAS'}_${lap}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    }
+
+    document.getElementById('btnGradoServZip').addEventListener('click', function () {
+      downloadConstanciaZip('servicio', this);
+    });
+    document.getElementById('btnGradoUbicZip').addEventListener('click', function () {
+      downloadConstanciaZip('ubicacion', this);
+    });
+    document.getElementById('btnCustomActo').addEventListener('click', openCustomActoModal);
+    document.getElementById('btnPtfInscripcion').addEventListener('click', openPtfInscripcionModal);
+
+    function openPtfInscripcionModal() {
+      let modal = document.getElementById('ptfInscModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'ptfInscModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px;';
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:10px;max-width:920px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="padding:14px 20px;background:#0e7490;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+              <strong>Inscripción Semestral PTF (AXC Automotriz / RXC Térmica) — Prelaciones y Tope UC</strong>
+              <button onclick="document.getElementById('ptfInscModal').style.display='none'" style="background:transparent;color:#fff;font-size:1.2rem;padding:0 6px;">✕</button>
+            </div>
+            <div style="padding:14px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;gap:10px;align-items:end;flex-wrap:wrap;">
+              <div style="flex:1;min-width:180px;">
+                <label for="ptfCedInp">Cédula del Estudiante PTF</label>
+                <input type="text" id="ptfCedInp" placeholder="Ej. V32664793" />
+              </div>
+              <div style="width:240px;">
+                <label for="ptfPenSel">Carrera PTF</label>
+                <select id="ptfPenSel">
+                  <option value="">Auto-detectar (RXC / AXC)</option>
+                  <option value="RXC">RXC — Mecánica Térmica (Secc. 30–39)</option>
+                  <option value="AXC">AXC — Mecánica Automotriz (Secc. 40–49)</option>
+                </select>
+              </div>
+              <button class="btn-primary" style="background:#0e7490;" onclick="runPtfInscripcion()">Calcular Inscripción</button>
+            </div>
+            <div id="ptfInscBody" style="overflow:auto;padding:16px 20px;flex:1;font-size:0.86rem;">
+              Ingresa la cédula de un estudiante de <strong>RXC</strong> o <strong>AXC</strong> para calcular las materias que puede inscribir respetando prelaciones y límite de UC (22 UC o 24 UC si IRA &gt; 15).
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+        document.getElementById('ptfCedInp').addEventListener('keydown', e => {
+          if (e.key === 'Enter') runPtfInscripcion();
+        });
+      }
+      const preCed = cedulaInp.value.trim();
+      if (preCed) document.getElementById('ptfCedInp').value = preCed;
+      modal.style.display = 'flex';
+    }
+
+    async function runPtfInscripcion() {
+      const ced = document.getElementById('ptfCedInp').value.trim();
+      const pen = document.getElementById('ptfPenSel').value;
+      const body = document.getElementById('ptfInscBody');
+      if (!ced) { body.innerHTML = '<p style="color:#b91c1c;">Ingresa una cédula.</p>'; return; }
+      body.innerHTML = 'Calculando prelaciones y unidades de crédito...';
+      const res = await fetch(apiUrl(`api/ptf/inscripcion?cedula=${encodeURIComponent(ced)}&pensum=${encodeURIComponent(pen)}`));
+      const d = await res.json();
+      if (d.error) { body.innerHTML = `<p style="color:#b91c1c;">${d.error}</p>`; return; }
+
+      const pCount = d.paralelos_count || 0;
+      const dispRows = (d.disponibles || []).map(s => {
+        const parBadge = s.paralelo
+          ? ` <span class="badge" style="background:#fef3c7;color:#92400e;">PARALELO</span>
+              <button class="btn-sm" style="background:#dc2626;color:#fff;margin-left:4px;" onclick="toggleParalelo('${d.cedula}','${d.pensum}','${s.cod_mat}',false)">Quitar Paralelo</button>`
+          : '';
+        return `
+        <tr style="background:${s.paralelo ? '#fffbeb' : (s.recomendada ? '#ecfdf5' : '#fff')};">
+          <td class="num">Sem. ${s.semestre}</td>
+          <td class="num">${s.cod_rector} / ${s.cod_mat}</td>
+          <td>${s.nombre_uc}${s.paralelo && s.paralelo_motivos ? `<div style="font-size:0.75rem;color:#92400e;">Desbloqueada por Paralelo (${s.paralelo_motivos.join(', ')})</div>` : ''}</td>
+          <td class="num">${s.creditos}</td>
+          <td>${s.recomendada ? '<span class="badge">Inscribir (Dentro de cupo)</span>' : '<span style="color:#64748b;">Excede tope UC</span>'}${parBadge}</td>
+        </tr>`;
+      }).join('');
+
+      const bloqRows = (d.bloqueadas || []).map(s => `
+        <tr style="background:#fef2f2;">
+          <td class="num">Sem. ${s.semestre}</td>
+          <td class="num">${s.cod_rector} / ${s.cod_mat}</td>
+          <td>${s.nombre_uc}</td>
+          <td class="num">${s.creditos}</td>
+          <td style="color:#991b1b;font-size:0.8rem;">${s.motivos.join(' · ')}</td>
+          <td>
+            <button class="btn-sm" style="background:${pCount >= 2 ? '#94a3b8' : '#d97706'};color:#fff;" ${pCount >= 2 ? 'disabled title="Máximo 2 paralelos"' : ''} onclick="toggleParalelo('${d.cedula}','${d.pensum}','${s.cod_mat}',true)">Solicitar Paralelo</button>
+          </td>
+        </tr>`).join('');
+
+      body.innerHTML = `
+        <div style="padding:12px;background:#f1f5f9;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>${d.cedula} — ${d.nombre}</strong><br/>
+            ${d.pensum} — ${d.pnf_nombre} (Secciones ${d.secciones}) · Salida: <strong>TSU</strong> · Estado: <strong>${d.condicion}</strong><br/>
+            Paralelos administrativos activos: <strong style="color:${pCount >= 2 ? '#b45309' : '#0f766e'};">${pCount} / 2</strong>
+          </div>
+          <div style="text-align:right;">
+            IRA Histórico: <strong>${d.ira_historico.toFixed(3)}</strong> ${d.excepcion_ira ? '<span class="badge">Excepción IRA &gt; 15 (24 UC)</span>' : '(Máx. 22 UC)'}<br/>
+            UC Aprobadas: <strong>${d.uc_aprobadas}</strong> · UC Recomendadas: <strong>${d.uc_recomendadas} / ${d.max_uc}</strong>
+          </div>
+        </div>
+        <h4 style="margin-bottom:6px;color:#065f46;">Materias Disponibles para Inscribir (${(d.disponibles || []).length})</h4>
+        <table style="margin-bottom:16px;">
+          <thead><tr><th>Sem.</th><th>Código</th><th>Unidad Curricular</th><th>UC</th><th>Estado / Condición</th></tr></thead>
+          <tbody>${dispRows || '<tr><td colspan="5" class="empty">No tiene materias disponibles por inscribir.</td></tr>'}</tbody>
+        </table>
+        <h4 style="margin-bottom:6px;color:#991b1b;">Materias Bloqueadas por Prelación (${(d.bloqueadas || []).length})</h4>
+        <table>
+          <thead><tr><th>Sem.</th><th>Código</th><th>Unidad Curricular</th><th>UC</th><th>Prelación Pendiente</th><th>Paralelo</th></tr></thead>
+          <tbody>${bloqRows || '<tr><td colspan="6" class="empty">Sin materias bloqueadas.</td></tr>'}</tbody>
+        </table>`;
+    }
+
+    async function toggleParalelo(cedula, pensum, codMat, marcado) {
+      const res = await fetch(apiUrl('api/ptf/paralelo'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cedula, pensum, cod_mat: codMat, marcado })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        alert(data.error || 'No se pudo actualizar el paralelo.');
+        return;
+      }
+      runPtfInscripcion();
+    }
+
+    function openCustomActoModal() {
+      let modal = document.getElementById('actoModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'actoModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px;';
+        const pnfOpts = Array.from(pensumSel.options).filter(o => o.value).map(o =>
+          `<label style="display:flex;align-items:center;gap:6px;text-transform:none;font-size:0.86rem;color:#1e293b;margin:0;cursor:pointer;">
+            <input type="checkbox" class="acto-pnf" value="${o.value}" checked style="width:auto;" /> ${o.textContent}
+          </label>`
+        ).join('');
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:10px;max-width:560px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="padding:14px 20px;background:#1a365d;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+              <strong>Reporte Acto Académico — Ranking IRA (Mayor a Menor)</strong>
+              <button onclick="document.getElementById('actoModal').style.display='none'" style="background:transparent;color:#fff;font-size:1.2rem;padding:0 6px;">✕</button>
+            </div>
+            <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
+              <div>
+                <label>Seleccionar Carreras (PNF)</label>
+                <div style="display:grid;grid-template-columns:1fr;gap:8px;padding:10px;border:1px solid #cbd5e1;border-radius:6px;max-height:200px;overflow:auto;">
+                  ${pnfOpts}
+                </div>
+              </div>
+              <div>
+                <label for="actoNivel">Tipo de Salida</label>
+                <select id="actoNivel">
+                  <option value="ALL">Todas las Salidas (TSU + Ingeniería / Licenciatura)</option>
+                  <option value="TSU">Solo TSU</option>
+                  <option value="SUP">Solo Ingeniería / Licenciatura</option>
+                </select>
+              </div>
+              <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
+                <label style="margin-bottom:6px;display:block;">Dividir solo Distribución y Logística (DXC) por rango Desde / Hasta (las demás carreras siguen igual)</label>
+                <div style="display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center;margin-bottom:10px;font-size:0.78rem;color:#475569;">
+                  <span></span><strong>Desde (N°)</strong><strong>Hasta (N°)</strong>
+                  <strong>Acto 1</strong>
+                  <input type="number" id="actoD1" min="1" placeholder="Ej. 1" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <input type="number" id="actoH1" min="1" placeholder="Ej. 35" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <strong>Acto 2</strong>
+                  <input type="number" id="actoD2" min="1" placeholder="Ej. 36" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <input type="number" id="actoH2" min="1" placeholder="Ej. 70" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <strong>Acto 3</strong>
+                  <input type="number" id="actoD3" min="1" placeholder="Ej. 71" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <input type="number" id="actoH3" min="1" placeholder="Ej. 105" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <strong>Acto 4</strong>
+                  <input type="number" id="actoD4" min="1" placeholder="Ej. 106" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                  <input type="number" id="actoH4" min="1" placeholder="Ej. 140" style="width:100%;box-sizing:border-box;min-width:0;padding:5px 8px;" />
+                </div>
+                <div>
+                  <label for="actoNumSel">Qué Acto generar</label>
+                  <select id="actoNumSel">
+                    <option value="0">Todos los Actos (1, 2, 3 y 4 en hojas separadas)</option>
+                    <option value="1">Solo Acto 1</option>
+                    <option value="2">Solo Acto 2</option>
+                    <option value="3">Solo Acto 3</option>
+                    <option value="4">Solo Acto 4</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="actoOrder">Orden del Reporte</label>
+                <select id="actoOrder">
+                  <option value="alpha">Orden Alfabético (Listado de Grado)</option>
+                  <option value="ira_general">Por Ranking IRA (Mayor a Menor)</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px;">
+                <button class="btn-primary" style="background:#0f766e;" onclick="runCustomActo('csv')">Descargar Excel</button>
+                <button class="btn-primary" style="background:#0369a1;" onclick="runCustomActo('pdf')">Generar PDF</button>
+              </div>
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+    }
+
+    function runCustomActo(fmt) {
+      const lap = lapsoGradoInp.value.trim() || '2026-2';
+      const pensums = Array.from(document.querySelectorAll('.acto-pnf:checked')).map(c => c.value);
+      const niv = document.getElementById('actoNivel').value;
+      const ord = document.getElementById('actoOrder').value || 'alpha';
+      if (!pensums.length) { alert('Selecciona al menos un PNF.'); return; }
+      const rangos = [1, 2, 3, 4].map(n => {
+        const d = (document.getElementById(`actoD${n}`).value || '').trim();
+        const h = (document.getElementById(`actoH${n}`).value || '').trim();
+        return { d, h };
+      });
+      const actoNum = document.getElementById('actoNumSel').value || '0';
+      let extra = '';
+      if (rangos.some(r => r.d || r.h)) {
+        const strR = rangos.map(r => `${r.d || '0'}-${r.h || '0'}`).join(',');
+        extra = `&actos_rango=${encodeURIComponent(strR)}&acto_num=${encodeURIComponent(actoNum)}`;
+      }
+      const url = apiUrl(`api/grado/reporte?lapso_grado=${encodeURIComponent(lap)}&pensums=${encodeURIComponent(pensums.join(','))}&nivel=${encodeURIComponent(niv)}&mode=${encodeURIComponent(ord)}&format=${fmt}${extra}`);
+      if (fmt === 'pdf') window.open(url, '_blank');
+      else window.location.href = url;
+    }
+    soloGradoChk.addEventListener('change', search);
+    lapsoGradoInp.addEventListener('change', refreshGradoCount);
+
+    async function showHistory(cedula, pensum, nivel) {
+      let modal = document.getElementById('histModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'histModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px;';
+        modal.innerHTML = `
+          <div style="background:#fff;border-radius:10px;max-width:860px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="padding:16px 20px;background:#1a365d;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+              <strong id="histTitle">Historial Académico</strong>
+              <button onclick="document.getElementById('histModal').style.display='none'" style="background:transparent;color:#fff;font-size:1.2rem;padding:0 6px;">✕</button>
+            </div>
+            <div id="histSummary" style="padding:12px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:0.86rem;"></div>
+            <div style="overflow:auto;padding:12px 20px;flex:1;">
+              <table>
+                <thead><tr><th>Lapso</th><th>Código</th><th>Unidad Curricular</th><th>Tray.</th><th>Nota</th><th>Mod.</th><th>Estado</th></tr></thead>
+                <tbody id="histBody"></tbody>
+              </table>
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+      document.getElementById('histTitle').textContent = `Historial Desglosado — ${cedula}`;
+      document.getElementById('histSummary').textContent = 'Cargando historial...';
+      document.getElementById('histBody').innerHTML = '';
+
+      const res = await fetch(apiUrl(`api/history?cedula=${encodeURIComponent(cedula)}&pensum=${encodeURIComponent(pensum)}&nivel=${encodeURIComponent(nivel)}`));
+      const d = await res.json();
+      document.getElementById('histTitle').textContent = `${d.cedula} — ${d.nombre} (${d.pensum} ${d.nivel})`;
+      document.getElementById('histSummary').innerHTML =
+        `<strong>IRA (aprobadas + reprobadas, separado por salida):</strong> ` +
+        `${d.ira_historico_sum} / ${d.ira_historico_count} = <strong>${d.ira_historico.toFixed(3)}</strong>`;
+
+      document.getElementById('histBody').innerHTML = (d.historial || []).map(h => {
+        const bg = h.estado === 'REPROBADA' ? '#fef2f2' : (h.obs ? '#fffbeb' : '');
+        const col = h.estado === 'REPROBADA' ? '#b91c1c' : '#166534';
+        return `<tr style="background:${bg};">
+          <td class="num">${h.lapso}</td>
+          <td class="num">${h.cod_mat}</td>
+          <td>${h.nombre_uc}</td>
+          <td class="num">${h.trayecto}</td>
+          <td class="num">${h.nota}</td>
+          <td class="num">${h.obs || '-'}</td>
+          <td style="font-weight:700;color:${col};">${h.estado}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    chkAll.addEventListener('change', () => {
+      document.querySelectorAll('.row-chk').forEach(c => { c.checked = chkAll.checked; });
+      updateZipBtn();
+    });
+
+    btnBuscar.addEventListener('click', search);
+    [lapsoInp, cedulaInp].forEach(el => el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') search();
+    }));
+
+    btnZip.addEventListener('click', async () => {
+      const selected = [];
+      document.querySelectorAll('.row-chk:checked').forEach(c => {
+        const r = currentRows[Number(c.dataset.idx)];
+        if (r) selected.push({ cedula: r.cedula, pensum: r.pensum, nivel: r.nivel });
+      });
+      if (!selected.length) return;
+      btnZip.disabled = true;
+      btnZip.textContent = 'Generando ZIP...';
+      try {
+        const res = await fetch(apiUrl('api/zip'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: selected })
+        });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'notas_certificadas_lote.zip';
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        updateZipBtn();
+      }
+    });
+
+    async function saveMalla1(ced, prefix = '') {
+      try {
+        const slots = ['TAXC', 'TAYC', 'TBDC'];
+        const items = slots.map(s => ({
+          slot: s,
+          nota: document.getElementById(`${prefix}m1_${ced}_${s}_nota`).value.trim(),
+          lapso: document.getElementById(`${prefix}m1_${ced}_${s}_lapso`).value.trim(),
+          seccion: document.getElementById(`${prefix}m1_${ced}_${s}_sec`).value.trim(),
+        }));
+        const res = await fetch(apiUrl('api/txc/malla1'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cedula: ced, items }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          alert(d.error || 'Error guardando notas Malla 1');
+          return;
+        }
+        const modal = document.getElementById('historyModal');
+        if (modal) modal.style.display = 'none';
+        search();
+      } catch (err) {
+        alert('Error guardando Malla 1: ' + err.message);
+      }
+    }
+
+    function openMalla1Modal(ced, sv) {
+      const modal = document.getElementById('historyModal');
+      const title = document.getElementById('modalTitle');
+      const body = document.getElementById('modalBody');
+      title.textContent = `TXC Malla 1 (≤ 2016) — ${ced}`;
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:1.5fr 90px 110px 90px;gap:8px;align-items:center;font-size:0.86rem;">
+          <strong>Materia (Malla 1)</strong><strong>Nota</strong><strong>Lapso</strong><strong>Sección</strong>
+          <span><strong>COMPUTACIÓN</strong> (TRAXC)</span>
+          <input type="text" id="mod_m1_${ced}_TAXC_nota" value="${(sv.TAXC && sv.TAXC.nota) || ''}" placeholder="10-20" />
+          <input type="text" id="mod_m1_${ced}_TAXC_lapso" value="${(sv.TAXC && sv.TAXC.lapso) || ''}" placeholder="2015-2" />
+          <input type="text" id="mod_m1_${ced}_TAXC_sec" value="${(sv.TAXC && sv.TAXC.seccion) || ''}" placeholder="50" />
+          <span><strong>ESTADÍSTICA</strong> (TRAYC)</span>
+          <input type="text" id="mod_m1_${ced}_TAYC_nota" value="${(sv.TAYC && sv.TAYC.nota) || ''}" placeholder="10-20" />
+          <input type="text" id="mod_m1_${ced}_TAYC_lapso" value="${(sv.TAYC && sv.TAYC.lapso) || ''}" placeholder="2015-2" />
+          <input type="text" id="mod_m1_${ced}_TAYC_sec" value="${(sv.TAYC && sv.TAYC.seccion) || ''}" placeholder="50" />
+          <span><strong>MECANISMO</strong> (TRBDC)</span>
+          <input type="text" id="mod_m1_${ced}_TBDC_nota" value="${(sv.TBDC && sv.TBDC.nota) || ''}" placeholder="10-20" />
+          <input type="text" id="mod_m1_${ced}_TBDC_lapso" value="${(sv.TBDC && sv.TBDC.lapso) || ''}" placeholder="2015-2" />
+          <input type="text" id="mod_m1_${ced}_TBDC_sec" value="${(sv.TBDC && sv.TBDC.seccion) || ''}" placeholder="50" />
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn-primary btn-sm" style="background:#0f766e;" onclick="saveMalla1('${ced}', 'mod_')">Guardar Cambios y Re-evaluar</button>
+        </div>`;
+      modal.style.display = 'flex';
+    }
+
+    loadMeta();
+
+  </script>
+</body>
+</html>

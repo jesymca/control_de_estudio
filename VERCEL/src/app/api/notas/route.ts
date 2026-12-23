@@ -13,6 +13,81 @@ export async function GET(request: Request) {
     const tipo = searchParams.get('tipo'); // 'pendientes' o 'definitivas'
     const docente_id = searchParams.get('docente_id');
 
+    if (tipo === 'seguimiento') {
+      const idPerParam = searchParams.get('id_periodo');
+      const idCar = Number(searchParams.get('id_carrera') || 0);
+      const q = (searchParams.get('q') || '').trim();
+      const page = Math.max(1, Number(searchParams.get('page') || 1));
+      const limit = Math.min(100, Math.max(10, Number(searchParams.get('limit') || 50)));
+      const offset = (page - 1) * limit;
+
+      let idPeriodo = idPerParam === 'all' || idPerParam === '0' ? 0 : Number(idPerParam || 0);
+      if (!idPerParam) {
+        const actRes = await client.execute(`SELECT id_periodo FROM periodos_academicos WHERE activo = 1 ORDER BY id_periodo DESC LIMIT 1;`);
+        idPeriodo = actRes.rows[0] ? Number(actRes.rows[0].id_periodo) : 0;
+      }
+
+      const wheres: string[] = [];
+      const args: any[] = [];
+      if (idPeriodo > 0) { wheres.push('s.id_periodo = ?'); args.push(idPeriodo); }
+      if (idCar > 0) { wheres.push('s.id_carrera = ?'); args.push(idCar); }
+      if (q) {
+        wheres.push('(u.nombre LIKE ? OR u.idusuario LIKE ? OR m.nombre_materia LIKE ? OR s.codigo_seccion LIKE ?)');
+        const like = `%${q}%`;
+        args.push(like, like, like, like);
+      }
+      const whereSql = wheres.length ? `WHERE ${wheres.join(' AND ')}` : '';
+
+      const [cntRs, rowsRs] = await Promise.all([
+        client.execute({
+          sql: `
+            SELECT COUNT(*) AS c
+            FROM docente_seccion ds
+            INNER JOIN users u ON ds.id_usuario = u.id
+            INNER JOIN secciones s ON ds.id_seccion = s.id_seccion
+            INNER JOIN materias m ON ds.id_materia = m.id_materia
+            ${whereSql};
+          `,
+          args,
+        }),
+        client.execute({
+          sql: `
+            SELECT ds.id_docente_seccion, ds.id_usuario AS id_docente,
+                   u.nombre AS nombre_docente, u.idusuario AS cedula_docente,
+                   s.id_seccion, s.codigo_seccion, COALESCE(NULLIF(s.turno, ''), 'Diurno') AS turno,
+                   s.id_periodo, c.nombre_carrera, pa.nombre_periodo,
+                   m.id_materia, m.cod_materia, m.nombre_materia,
+                   (SELECT COUNT(DISTINCT es.id_usuario) FROM estudiante_seccion es WHERE es.id_seccion = s.id_seccion AND (es.estatus = 'activo' OR es.estatus IS NULL)) AS total_estudiantes,
+                   (SELECT COUNT(DISTINCT nd.id_usuario)
+                    FROM notas_definitivas nd
+                    INNER JOIN estudiante_seccion es2 ON es2.id_usuario = nd.id_usuario AND es2.id_seccion = s.id_seccion
+                    WHERE nd.id_periodo = s.id_periodo AND nd.id_docente = ds.id_usuario AND nd.id_materia = m.id_materia
+                      AND (nd.nota_final > 0 OR (nd.nota_texto IS NOT NULL AND TRIM(nd.nota_texto) NOT IN ('', '0', '00', '0.0', '0.00')))
+                   ) AS estudiantes_con_notas
+            FROM docente_seccion ds
+            INNER JOIN users u ON ds.id_usuario = u.id
+            INNER JOIN secciones s ON ds.id_seccion = s.id_seccion
+            INNER JOIN materias m ON ds.id_materia = m.id_materia
+            INNER JOIN carreras c ON s.id_carrera = c.id_carrera
+            LEFT JOIN periodos_academicos pa ON s.id_periodo = pa.id_periodo
+            ${whereSql}
+            ORDER BY pa.nombre_periodo DESC, c.nombre_carrera ASC, u.nombre ASC
+            LIMIT ? OFFSET ?;
+          `,
+          args: [...args, limit, offset],
+        }),
+      ]);
+
+      return NextResponse.json({
+        ok: true,
+        id_periodo: idPeriodo,
+        page,
+        limit,
+        total: Number(cntRs.rows[0]?.c || 0),
+        asignaciones: rowsRs.rows,
+      });
+    }
+
     if (tipo === 'pendientes') {
       let sql = `
         SELECT 

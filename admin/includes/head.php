@@ -295,11 +295,17 @@ $admin_url = $base_url . '/admin';
                             <i class="fas fa-layer-group fa-fw text-warning"></i> Solicitudes Especiales (PER/INT/SUF/EXT)
                         </a>
 
-                        <?php if (tienePermiso('grado')): ?>
-                            <a title="Títulos y Relaciones con Materias" class="dropdown-item" href="<?= $admin_url ?>/grado.php">
-                                <i class="fas fa-graduation-cap fa-fw"></i> Grado
-                            </a>
-                        <?php endif; ?>
+                        <a title="Certificaciones de Notas, Grados PNF, PTF y Reportes" class="dropdown-item" href="<?= $base_url ?>/pnf_certificaciones/">
+                            <i class="fas fa-certificate fa-fw text-info"></i> Certificaciones y Grados PNF
+                        </a>
+
+                        <a title="Copiar Sección, Cambiar Carrera, Segunda Carrera, Equivalencias y GTU" class="dropdown-item" href="<?= $admin_url ?>/acciones_rapidas.php">
+                            <i class="fas fa-bolt fa-fw text-warning"></i> Acciones Rápidas (Multi-Carrera / GTU)
+                        </a>
+
+                        <a title="Guía paso a paso del ciclo académico del período" class="dropdown-item" href="<?= $admin_url ?>/asistente_periodo.php">
+                            <i class="fas fa-magic fa-fw text-primary"></i> Asistente de Ciclo Académico
+                        </a>
 
                             <?php if (tienePermiso('constancias')): ?>
                         <a title="Generar Constancias" class="dropdown-item" href="<?= $admin_url ?>/constancias.php">
@@ -454,6 +460,11 @@ $admin_url = $base_url . '/admin';
                         </a>
 
                         <div class="dropdown-divider"></div>
+
+                        <!-- Mi Perfil -->
+                        <a title="Ver y editar mi perfil, correo, ubicación y contraseña" class="dropdown-item" href="<?= $admin_url ?>/mi_perfil.php">
+                            <i class="fas fa-id-card fa-fw text-primary"></i> Mi Perfil
+                        </a>
 
                         <!-- Cambiar Perfil -->
                         <a title="Cambiar Perfil de Usuario" class="dropdown-item" href="<?= $base_url ?>/profile_selector.php">

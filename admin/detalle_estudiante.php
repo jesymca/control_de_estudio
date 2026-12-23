@@ -234,7 +234,17 @@ $cant_pendientes = count($solicitudes_pendientes);
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label small text-muted mb-1">Fecha Nacimiento</label>
-                                <p class="mb-0 fw-semibold"><?= !empty($estudiante['fecha_nac']) ? date('d/m/Y', strtotime($estudiante['fecha_nac'])) : 'No especificado' ?></p>
+                                <p class="mb-0 fw-semibold">
+                                    <?php
+                                    if (!empty($estudiante['fecha_nac']) && $estudiante['fecha_nac'] !== '0000-00-00') {
+                                        $fnDet = new DateTime($estudiante['fecha_nac']);
+                                        $edadDet = $fnDet->diff(new DateTime())->y;
+                                        echo $fnDet->format('d/m/Y') . ' <span class="badge bg-info text-white ms-1">' . $edadDet . ' años</span>';
+                                    } else {
+                                        echo 'No especificado';
+                                    }
+                                    ?>
+                                </p>
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label small text-muted mb-1">Etnia</label>

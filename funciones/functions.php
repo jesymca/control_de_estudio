@@ -239,22 +239,7 @@ if (isset($_GET['logout'])) {
   exit;
 }
 
-//desactivar periodos vencidos
-
-// ▼ Añade esto al inicio del archivo (después de la conexión a la BD) ▼
-if (!function_exists('desactivarPeriodosVencidos')) {
-function desactivarPeriodosVencidos($db) {
-    $query = "UPDATE periodos_academicos SET activo = 0 
-              WHERE fecha_fin < CURDATE() AND activo = 1";
-    $stmt = $db->prepare($query);
-    $stmt->execute();
-    // Intentar devolver filas afectadas desde el statement si está disponible
-    if (isset($stmt) && property_exists($stmt, 'affected_rows')) {
-        return $stmt->affected_rows;
-    }
-    return $db->affected_rows; // Retorna cuántos periodos desactivó (fallback)
-}
-}
+// (Definición duplicada de desactivarPeriodosVencidos eliminada — ver implementación principal con auditoría)
 
 // Ejecutar la función cada vez que alguien entre al sistema
 // Desactivación automática de periodos vencidos DESHABILITADA por decisión administrativa.
@@ -4697,19 +4682,14 @@ function obtenerCarrerasCompleta() {
  * útil para mostrar versiones históricas por año
  */
 
-/**
- * Obtiene versiones (id + fecha) para un código de carrera
- */
-function obtenerVersionesPorCodigoCarrera($cod_carrera) {
+function _obtenerVersionesCarrera($query, $paramType, $paramValue) {
     global $db;
     $versions = [];
 
-    // Verificar si la tabla de versiones existe antes de consultar
     $check = $db->query("SHOW TABLES LIKE 'carrera_versiones'");
     if ($check && $check->num_rows > 0) {
-        $query = "SELECT v.id_version, v.id_carrera, v.fecha_vigencia FROM carrera_versiones v JOIN carreras c ON v.id_carrera = c.id_carrera WHERE c.cod_carrera = ? ORDER BY v.fecha_vigencia DESC";
         if ($stmt = $db->prepare($query)) {
-            $stmt->bind_param('s', $cod_carrera);
+            $stmt->bind_param($paramType, $paramValue);
             if ($stmt->execute()) {
                 $res = $stmt->get_result();
                 while ($row = $res->fetch_assoc()) {
@@ -4726,30 +4706,25 @@ function obtenerVersionesPorCodigoCarrera($cod_carrera) {
 }
 
 /**
+ * Obtiene versiones (id + fecha) para un código de carrera
+ */
+function obtenerVersionesPorCodigoCarrera($cod_carrera) {
+    return _obtenerVersionesCarrera(
+        "SELECT v.id_version, v.id_carrera, v.fecha_vigencia FROM carrera_versiones v JOIN carreras c ON v.id_carrera = c.id_carrera WHERE c.cod_carrera = ? ORDER BY v.fecha_vigencia DESC",
+        's',
+        $cod_carrera
+    );
+}
+
+/**
  * Obtiene versiones por id_carrera (útil cuando cod_carrera está vacío o cambió)
  */
 function obtenerVersionesPorIdCarrera($id_carrera) {
-    global $db;
-    $versions = [];
-
-    $check = $db->query("SHOW TABLES LIKE 'carrera_versiones'");
-    if ($check && $check->num_rows > 0) {
-        $query = "SELECT id_version, id_carrera, fecha_vigencia FROM carrera_versiones WHERE id_carrera = ? ORDER BY fecha_vigencia DESC";
-        if ($stmt = $db->prepare($query)) {
-            $stmt->bind_param('i', $id_carrera);
-            if ($stmt->execute()) {
-                $res = $stmt->get_result();
-                while ($row = $res->fetch_assoc()) {
-                    $row['anio'] = !empty($row['fecha_vigencia']) ? date('Y', strtotime($row['fecha_vigencia'])) : null;
-                    $versions[] = $row;
-                }
-                $res->free();
-            }
-            $stmt->close();
-        }
-    }
-
-    return $versions;
+    return _obtenerVersionesCarrera(
+        "SELECT id_version, id_carrera, fecha_vigencia FROM carrera_versiones WHERE id_carrera = ? ORDER BY fecha_vigencia DESC",
+        'i',
+        $id_carrera
+    );
 }
 
 /**
@@ -5169,24 +5144,30 @@ function agregarPrelacion($id_carrera, $id_materia, $id_prerequisito, $tipo = nu
     }
 }
 
-/**
- * Elimina una prelación por id
- */
-function eliminarPrelacion($id) {
+function _eliminarRegistroPorId($tabla, $id, $asegurarFn = null, $origen = 'eliminarRegistro') {
     global $db;
     try {
-        asegurarTablaPrelaciones();
-        $stmt = $db->prepare("DELETE FROM prelaciones WHERE id = ?");
-        if (!$stmt) throw new Exception('Error al preparar delete prelación: ' . $db->error);
+        if ($asegurarFn && function_exists($asegurarFn)) {
+            $asegurarFn();
+        }
+        $stmt = $db->prepare("DELETE FROM {$tabla} WHERE id = ?");
+        if (!$stmt) throw new Exception("Error al preparar delete {$tabla}: " . $db->error);
         $stmt->bind_param('i', $id);
-        if (!$stmt->execute()) throw new Exception('Error al ejecutar delete prelación: ' . $stmt->error);
+        if (!$stmt->execute()) throw new Exception("Error al ejecutar delete {$tabla}: " . $stmt->error);
         $affected = $stmt->affected_rows;
         $stmt->close();
         return ['success' => true, 'affected_rows' => $affected];
     } catch (Exception $e) {
-        error_log('Error en eliminarPrelacion: ' . $e->getMessage());
+        error_log("Error en {$origen}: " . $e->getMessage());
         return ['success' => false, 'message' => $e->getMessage()];
     }
+}
+
+/**
+ * Elimina una prelación por id
+ */
+function eliminarPrelacion($id) {
+    return _eliminarRegistroPorId('prelaciones', $id, 'asegurarTablaPrelaciones', 'eliminarPrelacion');
 }
 
 /**
@@ -5428,20 +5409,7 @@ function obtenerMateriasDeMalla($id_malla) {
 }
 
 function eliminarAsignacionMalla($id) {
-    global $db;
-    try {
-        asegurarTablaMallas();
-        $stmt = $db->prepare("DELETE FROM malla_materia WHERE id = ?");
-        if (!$stmt) throw new Exception('Error al preparar delete malla_materia: ' . $db->error);
-        $stmt->bind_param('i', $id);
-        if (!$stmt->execute()) throw new Exception('Error al ejecutar delete malla_materia: ' . $stmt->error);
-        $aff = $stmt->affected_rows;
-        $stmt->close();
-        return ['success' => true, 'affected_rows' => $aff];
-    } catch (Exception $e) {
-        error_log('Error en eliminarAsignacionMalla: ' . $e->getMessage());
-        return ['success' => false, 'message' => $e->getMessage()];
-    }
+    return _eliminarRegistroPorId('malla_materia', $id, 'asegurarTablaMallas', 'eliminarAsignacionMalla');
 }
 
 
@@ -6961,31 +6929,32 @@ function obtenerTiposCedula($db) {
     }
 }
 
-function obtenerEstadosCiviless($db) {
+function _obtenerCatalogoSimple($db, $tabla, $columnaNombre, $ordenOtroPrimero = false) {
     if (!($db instanceof mysqli)) {
         throw new InvalidArgumentException("Se esperaba una conexión MySQLi válida");
     }
 
-    $estados = [];
-    $query = "SELECT id, estado_civil FROM estado_civil ORDER BY id ASC";
-    
+    $items = [];
+    $orderSql = $ordenOtroPrimero
+        ? "CASE WHEN LOWER({$columnaNombre}) LIKE '%otro%' THEN 1 ELSE 0 END ASC, id ASC"
+        : "id ASC";
+    $query = "SELECT id, {$columnaNombre} FROM {$tabla} ORDER BY {$orderSql}";
+
     try {
         if (!$stmt = $db->prepare($query)) {
             throw new Exception("Error al preparar la consulta: " . $db->error);
         }
-        
+
         if (!$stmt->execute()) {
             throw new Exception("Error al ejecutar la consulta: " . $stmt->error);
         }
-        
+
         $result = $stmt->get_result();
-        
         while ($row = $result->fetch_assoc()) {
-            $estados[$row['id']] = $row['estado_civil'];
+            $items[$row['id']] = $row[$columnaNombre];
         }
-        
-        return $estados;
-        
+
+        return $items;
     } catch (Exception $e) {
         error_log($e->getMessage());
         return [];
@@ -6994,76 +6963,18 @@ function obtenerEstadosCiviless($db) {
             $stmt->close();
         }
     }
+}
+
+function obtenerEstadosCiviless($db) {
+    return _obtenerCatalogoSimple($db, 'estado_civil', 'estado_civil', false);
 }
 
 function obtenerTiposVivienda($db) {
-    if (!($db instanceof mysqli)) {
-        throw new InvalidArgumentException("Se esperaba una conexión MySQLi válida");
-    }
-
-    $viviendas = [];
-    $query = "SELECT id, vivienda FROM tipo_vivienda ORDER BY CASE WHEN LOWER(vivienda) LIKE '%otro%' THEN 1 ELSE 0 END ASC, id ASC";
-    
-    try {
-        if (!$stmt = $db->prepare($query)) {
-            throw new Exception("Error al preparar la consulta: " . $db->error);
-        }
-        
-        if (!$stmt->execute()) {
-            throw new Exception("Error al ejecutar la consulta: " . $stmt->error);
-        }
-        
-        $result = $stmt->get_result();
-        
-        while ($row = $result->fetch_assoc()) {
-            $viviendas[$row['id']] = $row['vivienda'];
-        }
-        
-        return $viviendas;
-        
-    } catch (Exception $e) {
-        error_log($e->getMessage());
-        return [];
-    } finally {
-        if (isset($stmt)) {
-            $stmt->close();
-        }
-    }
+    return _obtenerCatalogoSimple($db, 'tipo_vivienda', 'vivienda', true);
 }
 
 function obtenerTenenciaViviendas($db) {
-    if (!($db instanceof mysqli)) {
-        throw new InvalidArgumentException("Se esperaba una conexión MySQLi válida");
-    }
-
-    $tenencias = [];
-    $query = "SELECT id, tenencia FROM tenencia_vivienda ORDER BY CASE WHEN LOWER(tenencia) LIKE '%otro%' THEN 1 ELSE 0 END ASC, id ASC";
-    
-    try {
-        if (!$stmt = $db->prepare($query)) {
-            throw new Exception("Error al preparar la consulta: " . $db->error);
-        }
-        
-        if (!$stmt->execute()) {
-            throw new Exception("Error al ejecutar la consulta: " . $stmt->error);
-        }
-        
-        $result = $stmt->get_result();
-        
-        while ($row = $result->fetch_assoc()) {
-            $tenencias[$row['id']] = $row['tenencia'];
-        }
-        
-        return $tenencias;
-        
-    } catch (Exception $e) {
-        error_log($e->getMessage());
-        return [];
-    } finally {
-        if (isset($stmt)) {
-            $stmt->close();
-        }
-    }
+    return _obtenerCatalogoSimple($db, 'tenencia_vivienda', 'tenencia', true);
 }
 
 function obtenerOpcionesStatus($db) {
@@ -7687,6 +7598,7 @@ function asignarEstudiantes($db, $seccion_id, $estudiantes) {
         // Activar o insertar nuevos estudiantes
         if (!empty($activar)) {
             activarEstudiantes($db, $seccion_id, $activar);
+            reactivarEstudiantesPorIds($db, $activar);
         }
         
         // Actualizar estado de la sección según el número de estudiantes
@@ -12301,7 +12213,11 @@ function inscribirAutomaticoPorReprobacionSuficiencia($estudiante_id, $id_materi
         $stmt = $db->prepare("INSERT INTO estudiante_materias (id_usuario, id_materia, id_seccion, id_periodo, estatus, fecha_inscripcion) VALUES (?, ?, NULL, ?, 'activo', NOW())");
         $stmt->bind_param("iii", $estudiante_id, $id_materia, $id_periodo);
     }
-    return $stmt->execute();
+    $ok = $stmt->execute();
+    if ($ok) {
+        reactivarEstudiantesPorIds($db, $estudiante_id);
+    }
+    return $ok;
 }
 
 /**
@@ -12921,170 +12837,117 @@ if (!function_exists('agregarMembreteFPDF')) {
     }
 }
 
-// Obtener información del grupo (SOLO LECTURA - SIN AUDITORÍA)
-function obtenerInfoGrupo($docente_id, $materia_id, $periodo_id) {
+function _obtenerInfoGrupoPorTabla($docente_id, $materia_id, $periodo_id, $esDefinitivas = false) {
     global $db;
-    
+    $tabla = $esDefinitivas ? 'notas_definitivas' : 'notas_pendientes';
+    $alias = $esDefinitivas ? 'nd' : 'np';
+    $extraCols = $esDefinitivas ? ", ud.idusuario as cedula_docente, a.nombre as nombre_admin" : "";
+    $extraJoin = $esDefinitivas ? "LEFT JOIN users a ON nd.id_admin_aprobador = a.id" : "";
+
     $query = "SELECT ud.nombre as nombre_docente, m.nombre_materia, m.cod_materia,
-                     pa.nombre_periodo, s.codigo_seccion, c.nombre_carrera, 
-                     t.nombre_trayecto, t.id_trayecto, t.numero_trayecto
-              FROM notas_pendientes np
-              INNER JOIN users ud ON np.id_docente = ud.id
-              INNER JOIN materias m ON np.id_materia = m.id_materia
-              INNER JOIN periodos_academicos pa ON np.id_periodo = pa.id_periodo
-              INNER JOIN docente_seccion ds ON np.id_docente = ds.id_usuario 
-                                           AND np.id_materia = ds.id_materia
+                     pa.nombre_periodo, s.codigo_seccion, c.nombre_carrera,
+                     t.nombre_trayecto, t.id_trayecto, t.numero_trayecto{$extraCols}
+              FROM {$tabla} {$alias}
+              INNER JOIN users ud ON {$alias}.id_docente = ud.id
+              INNER JOIN materias m ON {$alias}.id_materia = m.id_materia
+              INNER JOIN periodos_academicos pa ON {$alias}.id_periodo = pa.id_periodo
+              INNER JOIN docente_seccion ds ON {$alias}.id_docente = ds.id_usuario
+                                           AND {$alias}.id_materia = ds.id_materia
               INNER JOIN secciones s ON ds.id_seccion = s.id_seccion
               INNER JOIN carreras c ON s.id_carrera = c.id_carrera
               INNER JOIN trayectos t ON s.id_trayecto = t.id_trayecto
-              WHERE np.id_docente = ? 
-              AND np.id_materia = ? 
-              AND np.id_periodo = ?
+              {$extraJoin}
+              WHERE {$alias}.id_docente = ?
+              AND {$alias}.id_materia = ?
+              AND {$alias}.id_periodo = ?
               LIMIT 1";
-    
+
     $stmt = $db->prepare($query);
     $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
     $stmt->execute();
     return $stmt->get_result()->fetch_assoc();
 }
 
-// Obtener estudiantes del grupo (MODIFICADA para excluir rechazados) (SOLO LECTURA - SIN AUDITORÍA)
-function obtenerEstudiantesGrupo($docente_id, $materia_id, $periodo_id) {
+function _obtenerEstudiantesGrupoPorTabla($docente_id, $materia_id, $periodo_id, $esDefinitivas = false) {
     global $db;
-    
-    $query = "SELECT np.*, u.nombre as nombre_estudiante, u.idusuario as cedula
-              FROM notas_pendientes np
-              INNER JOIN users u ON np.id_usuario = u.id
-              WHERE np.id_docente = ? 
-              AND np.id_materia = ? 
-              AND np.id_periodo = ?
-              AND np.estado = 'pendiente'  -- SOLO notas pendientes, no rechazadas
+    $tabla = $esDefinitivas ? 'notas_definitivas' : 'notas_pendientes';
+    $alias = $esDefinitivas ? 'nd' : 'np';
+    $extraCols = $esDefinitivas ? ", nd.fecha_registro, nd.soporte, nd.tipo_archivo" : "";
+    $extraWhere = $esDefinitivas ? "" : "AND np.estado = 'pendiente'";
+
+    $query = "SELECT {$alias}.*, u.nombre as nombre_estudiante, u.idusuario as cedula{$extraCols}
+              FROM {$tabla} {$alias}
+              INNER JOIN users u ON {$alias}.id_usuario = u.id
+              WHERE {$alias}.id_docente = ?
+              AND {$alias}.id_materia = ?
+              AND {$alias}.id_periodo = ?
+              {$extraWhere}
               ORDER BY u.nombre";
-    
+
     $stmt = $db->prepare($query);
     $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
     $stmt->execute();
     return $stmt->get_result();
 }
 
-// Obtener información de soporte del grupo (SOLO LECTURA - SIN AUDITORÍA)
-function obtenerSoporteGrupo($docente_id, $materia_id, $periodo_id) {
+function _obtenerSoporteGrupoPorTabla($docente_id, $materia_id, $periodo_id, $esDefinitivas = false) {
     global $db;
-    
-    $query = "SELECT DISTINCT soporte, tipo_archivo, fecha_subida
-              FROM notas_pendientes 
-              WHERE id_docente = ? 
-              AND id_materia = ? 
+    $tabla = $esDefinitivas ? 'notas_definitivas' : 'notas_pendientes';
+    $fechaCol = $esDefinitivas ? 'fecha_registro' : 'fecha_subida';
+    $extraWhere = $esDefinitivas ? '' : "AND estado = 'pendiente'";
+
+    $query = "SELECT DISTINCT soporte, tipo_archivo, {$fechaCol}
+              FROM {$tabla}
+              WHERE id_docente = ?
+              AND id_materia = ?
               AND id_periodo = ?
               AND soporte IS NOT NULL
-              AND estado = 'pendiente'
+              {$extraWhere}
               LIMIT 1";
-    
+
     $stmt = $db->prepare($query);
     $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
     $stmt->execute();
     $result = $stmt->get_result();
-    
-    if ($result->num_rows > 0) {
-        return $result->fetch_assoc();
-    }
-    
-    return null;
+
+    return ($result->num_rows > 0) ? $result->fetch_assoc() : null;
 }
 
-// Calcular promedio según el id_trayecto de la sección (SOLO CÁLCULO - SIN AUDITORÍA)
-function calcularPromedioPorTrayecto($nota, $id_trayecto) {
-    $suma = 0;
-    $count = 0;
-    
-    // Determinar qué trayectos promediar según el id_trayecto de la sección
-    switch ($id_trayecto) {
-        case 1: // Trayecto Inicial - Solo trayecto_0
-            if ($nota['trayecto_0'] !== null) {
-                $suma = $nota['trayecto_0'];
-                $count = 1;
-            }
-            break;
-            
-        case 2: // Trayecto 1 - Solo trayecto_1
-            if ($nota['trayecto_1'] !== null) {
-                $suma = $nota['trayecto_1'];
-                $count = 1;
-            }
-            break;
-            
-        case 3: // Trayecto 2 - Solo trayecto_2
-            if ($nota['trayecto_2'] !== null) {
-                $suma = $nota['trayecto_2'];
-                $count = 1;
-            }
-            break;
-            
-        case 4: // Trayecto 3 - Solo trayecto_3
-            if ($nota['trayecto_3'] !== null) {
-                $suma = $nota['trayecto_3'];
-                $count = 1;
-            }
-            break;
-            
-        case 5: // Trayecto 4 - Solo trayecto_4
-            if ($nota['trayecto_4'] !== null) {
-                $suma = $nota['trayecto_4'];
-                $count = 1;
-            }
-            break;
-            
-        default:
-            // Por defecto, calcular todos los trayectos (no debería pasar)
-            for ($i = 0; $i <= 4; $i++) {
-                if ($nota['trayecto_' . $i] !== null) {
-                    $suma += $nota['trayecto_' . $i];
-                    $count++;
-                }
-            }
-    }
-    
-    return $count > 0 ? round($suma / $count, 1) : 0;
-}
-
-// Obtener estadísticas del grupo según el id_trayecto (MODIFICADA para excluir rechazados) (SOLO LECTURA - SIN AUDITORÍA)
-function obtenerEstadisticasGrupo($docente_id, $materia_id, $periodo_id, $id_trayecto) {
+function _obtenerEstadisticasGrupoPorTabla($docente_id, $materia_id, $periodo_id, $id_trayecto, $esDefinitivas = false) {
     global $db;
-    
-    $query = "SELECT np.trayecto_0, np.trayecto_1, np.trayecto_2, np.trayecto_3, np.trayecto_4
-              FROM notas_pendientes np
-              WHERE np.id_docente = ? 
-              AND np.id_materia = ? 
-              AND np.id_periodo = ?
-              AND np.estado = 'pendiente'";  // SOLO notas pendientes, no rechazadas
-    
+    $tabla = $esDefinitivas ? 'notas_definitivas' : 'notas_pendientes';
+    $extraWhere = $esDefinitivas ? '' : "AND estado = 'pendiente'";
+
+    $query = "SELECT trayecto_0, trayecto_1, trayecto_2, trayecto_3, trayecto_4
+              FROM {$tabla}
+              WHERE id_docente = ?
+              AND id_materia = ?
+              AND id_periodo = ?
+              {$extraWhere}";
+
     $stmt = $db->prepare($query);
     $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
     $stmt->execute();
     $result = $stmt->get_result();
-    
+
     $total_estudiantes = 0;
     $suma_total = 0;
     $aprobados = 0;
     $reprobados = 0;
-    
+
     while ($nota = $result->fetch_assoc()) {
         $total_estudiantes++;
-        
-        // Calcular promedio según el id_trayecto de la sección
         $promedio_estudiante = calcularPromedioPorTrayecto($nota, $id_trayecto);
         $suma_total += $promedio_estudiante;
-        
-        // Aprobados desde 12 puntos
         if ($promedio_estudiante >= 12) {
             $aprobados++;
         } else {
             $reprobados++;
         }
     }
-    
+
     $promedio_general = $total_estudiantes > 0 ? round($suma_total / $total_estudiantes, 1) : 0;
-    
+
     return [
         'total_estudiantes' => $total_estudiantes,
         'promedio_general' => $promedio_general,
@@ -13094,107 +12957,60 @@ function obtenerEstadisticasGrupo($docente_id, $materia_id, $periodo_id, $id_tra
     ];
 }
 
-// FUNCIÓN AUXILIAR PARA OBTENER MATERIA POR ID (CON AUDITORÍA EN CASO DE ERROR)
-if (!function_exists('obtenerMateriaPorId')) {
-function obtenerMateriaPorId($materia_id) {
-    global $db;
-    
-    try {
-        $query = "SELECT id_materia, nombre_materia, cod_materia, trayecto 
-                  FROM materias 
-                  WHERE id_materia = ?";
-        
-        $stmt = $db->prepare($query);
-        if (!$stmt) {
-            throw new Exception("Error en preparación: " . $db->error);
-        }
-        
-        $stmt->bind_param("i", $materia_id);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $materia = $result->fetch_assoc();
-        $stmt->close();
-        
-        return $materia;
-        
-    } catch (Exception $e) {
-        error_log("Error en obtenerMateriaPorId: " . $e->getMessage());
-        
-        // REGISTRAR EN AUDITORÍA - ERROR AL OBTENER MATERIA
-        if (function_exists('registrarAuditoria')) {
-            try {
-                registrarAuditoria(
-                    "ERROR", 
-                    "materias", 
-                    $materia_id, 
-                    null, 
-                    [
-                        'id_materia' => $materia_id,
-                        'error' => $e->getMessage()
-                    ], 
-                    "Gestión de Notas", 
-                    "Error al obtener información de materia"
-                );
-            } catch (Exception $auditError) {
-                error_log("Error en auditoría de error obtenerMateriaPorId: " . $auditError->getMessage());
-            }
-        }
-        
-        return null;
-    }
-}
+// Obtener información del grupo (SOLO LECTURA - SIN AUDITORÍA)
+function obtenerInfoGrupo($docente_id, $materia_id, $periodo_id) {
+    return _obtenerInfoGrupoPorTabla($docente_id, $materia_id, $periodo_id, false);
 }
 
-// FUNCIÓN AUXILIAR PARA OBTENER ESTUDIANTE POR ID (CON AUDITORÍA EN CASO DE ERROR)
-if (!function_exists('obtenerEstudiantePorId')) {
-function obtenerEstudiantePorId($estudiante_id) {
-    global $db;
-    
-    try {
-        $query = "SELECT id, nombre, idusuario, email 
-                  FROM users 
-                  WHERE id = ? AND estudiante = 1";
-        
-        $stmt = $db->prepare($query);
-        if (!$stmt) {
-            throw new Exception("Error en preparación: " . $db->error);
-        }
-        
-        $stmt->bind_param("i", $estudiante_id);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $estudiante = $result->fetch_assoc();
-        $stmt->close();
-        
-        return $estudiante;
-        
-    } catch (Exception $e) {
-        error_log("Error en obtenerEstudiantePorId: " . $e->getMessage());
-        
-        // REGISTRAR EN AUDITORÍA - ERROR AL OBTENER ESTUDIANTE
-        if (function_exists('registrarAuditoria')) {
-            try {
-                registrarAuditoria(
-                    "ERROR", 
-                    "users", 
-                    $estudiante_id, 
-                    null, 
-                    [
-                        'id_estudiante' => $estudiante_id,
-                        'error' => $e->getMessage()
-                    ], 
-                    "Gestión de Notas", 
-                    "Error al obtener información de estudiante"
-                );
-            } catch (Exception $auditError) {
-                error_log("Error en auditoría de error obtenerEstudiantePorId: " . $auditError->getMessage());
+// Obtener estudiantes del grupo (MODIFICADA para excluir rechazados) (SOLO LECTURA - SIN AUDITORÍA)
+function obtenerEstudiantesGrupo($docente_id, $materia_id, $periodo_id) {
+    return _obtenerEstudiantesGrupoPorTabla($docente_id, $materia_id, $periodo_id, false);
+}
+
+// Obtener información de soporte del grupo (SOLO LECTURA - SIN AUDITORÍA)
+function obtenerSoporteGrupo($docente_id, $materia_id, $periodo_id) {
+    return _obtenerSoporteGrupoPorTabla($docente_id, $materia_id, $periodo_id, false);
+}
+
+// Calcular promedio según el id_trayecto de la sección (SOLO CÁLCULO - SIN AUDITORÍA)
+function calcularPromedioPorTrayecto($nota, $id_trayecto) {
+    $suma = 0;
+    $count = 0;
+
+    switch ($id_trayecto) {
+        case 1: // Trayecto Inicial - Solo trayecto_0
+            if ($nota['trayecto_0'] !== null) { $suma = $nota['trayecto_0']; $count = 1; }
+            break;
+        case 2: // Trayecto 1 - Solo trayecto_1
+            if ($nota['trayecto_1'] !== null) { $suma = $nota['trayecto_1']; $count = 1; }
+            break;
+        case 3: // Trayecto 2 - Solo trayecto_2
+            if ($nota['trayecto_2'] !== null) { $suma = $nota['trayecto_2']; $count = 1; }
+            break;
+        case 4: // Trayecto 3 - Solo trayecto_3
+            if ($nota['trayecto_3'] !== null) { $suma = $nota['trayecto_3']; $count = 1; }
+            break;
+        case 5: // Trayecto 4 - Solo trayecto_4
+            if ($nota['trayecto_4'] !== null) { $suma = $nota['trayecto_4']; $count = 1; }
+            break;
+        default:
+            for ($i = 0; $i <= 4; $i++) {
+                if ($nota['trayecto_' . $i] !== null) {
+                    $suma += $nota['trayecto_' . $i];
+                    $count++;
+                }
             }
-        }
-        
-        return null;
     }
+
+    return $count > 0 ? round($suma / $count, 1) : 0;
 }
+
+// Obtener estadísticas del grupo según el id_trayecto (MODIFICADA para excluir rechazados) (SOLO LECTURA - SIN AUDITORÍA)
+function obtenerEstadisticasGrupo($docente_id, $materia_id, $periodo_id, $id_trayecto) {
+    return _obtenerEstadisticasGrupoPorTabla($docente_id, $materia_id, $periodo_id, $id_trayecto, false);
 }
+
+// (Definiciones duplicadas de obtenerMateriaPorId y obtenerEstudiantePorId eliminadas — ver implementaciones principales)
 
 //MENSAJERIA ***********************************************************************
 
@@ -13270,64 +13086,57 @@ function obtenerUsuariosMensajeria($filtro_tipo = '', $busqueda = '', $current_u
     return $stmt->get_result();
 }
 
-// Obtener mensajes recibidos
-function obtenerMensajesRecibidos($user_id, $limit = 100) {
+function _obtenerMensajesPorBandeja($user_id, $tipo = 'recibidos', $limit = 100) {
     global $db;
     $user_id = intval($user_id);
     $limit = max(1, min(200, intval($limit)));
-    
-    $query = "SELECT m.*, u.nombre as remitente_nombre, u.usuario as remitente_usuario,
-                     u.estudiante, u.docente, u.admin, u.super_user, u.idusuario as remitente_cedula, u.email as remitente_email
+
+    if ($tipo === 'enviados') {
+        $alias = 'destinatario';
+        $joinCol = 'm.id_usuario_destinatario';
+        $whereCol = 'm.id_usuario_remitente';
+        $delCol = 'm.eliminado_remitente';
+        $origen = 'obtenerMensajesEnviados';
+    } else {
+        $alias = 'remitente';
+        $joinCol = 'm.id_usuario_remitente';
+        $whereCol = 'm.id_usuario_destinatario';
+        $delCol = 'm.eliminado_destinatario';
+        $origen = 'obtenerMensajesRecibidos';
+    }
+
+    $query = "SELECT m.*, u.nombre as {$alias}_nombre, u.usuario as {$alias}_usuario,
+                     u.estudiante, u.docente, u.admin, u.super_user, u.idusuario as {$alias}_cedula, u.email as {$alias}_email
               FROM mensajeria m
-              INNER JOIN users u ON m.id_usuario_remitente = u.id
-              WHERE m.id_usuario_destinatario = ? 
-              AND m.eliminado_destinatario = 0
+              INNER JOIN users u ON {$joinCol} = u.id
+              WHERE {$whereCol} = ?
+              AND {$delCol} = 0
               ORDER BY m.fecha_envio DESC
               LIMIT ?";
-    
+
     $stmt = $db->prepare($query);
     if (!$stmt) {
-        error_log("Error en preparar consulta obtenerMensajesRecibidos: " . $db->error);
+        error_log("Error en preparar consulta {$origen}: " . $db->error);
         return false;
     }
-    
+
     $stmt->bind_param("ii", $user_id, $limit);
     if (!$stmt->execute()) {
-        error_log("Error en ejecutar obtenerMensajesRecibidos: " . $stmt->error);
+        error_log("Error en ejecutar {$origen}: " . $stmt->error);
         return false;
     }
-    
+
     return $stmt->get_result();
+}
+
+// Obtener mensajes recibidos
+function obtenerMensajesRecibidos($user_id, $limit = 100) {
+    return _obtenerMensajesPorBandeja($user_id, 'recibidos', $limit);
 }
 
 // Obtener mensajes enviados
 function obtenerMensajesEnviados($user_id, $limit = 100) {
-    global $db;
-    $user_id = intval($user_id);
-    $limit = max(1, min(200, intval($limit)));
-    
-    $query = "SELECT m.*, u.nombre as destinatario_nombre, u.usuario as destinatario_usuario,
-                     u.estudiante, u.docente, u.admin, u.super_user, u.idusuario as destinatario_cedula, u.email as destinatario_email
-              FROM mensajeria m
-              INNER JOIN users u ON m.id_usuario_destinatario = u.id
-              WHERE m.id_usuario_remitente = ? 
-              AND m.eliminado_remitente = 0
-              ORDER BY m.fecha_envio DESC
-              LIMIT ?";
-    
-    $stmt = $db->prepare($query);
-    if (!$stmt) {
-        error_log("Error en preparar consulta obtenerMensajesEnviados: " . $db->error);
-        return false;
-    }
-    
-    $stmt->bind_param("ii", $user_id, $limit);
-    if (!$stmt->execute()) {
-        error_log("Error en ejecutar obtenerMensajesEnviados: " . $stmt->error);
-        return false;
-    }
-    
-    return $stmt->get_result();
+    return _obtenerMensajesPorBandeja($user_id, 'enviados', $limit);
 }
 
 // Función para obtener un mensaje específico
@@ -17545,56 +17354,7 @@ function obtenerBadgeEstadoConsulta($info_apto) {
     }
 }
 
-// FUNCIÓN AUXILIAR PARA OBTENER CARRERA POR ID (CON AUDITORÍA EN CASO DE ERROR)
-if (!function_exists('obtenerCarreraPorId')) {
-function obtenerCarreraPorId($carrera_id) {
-    global $db;
-    
-    try {
-        $query = "SELECT id_carrera, nombre_carrera, cod_carrera, activa 
-                  FROM carreras 
-                  WHERE id_carrera = ?";
-        
-        $stmt = $db->prepare($query);
-        if (!$stmt) {
-            throw new Exception("Error en preparación: " . $db->error);
-        }
-        
-        $stmt->bind_param("i", $carrera_id);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $carrera = $result->fetch_assoc();
-        $stmt->close();
-        
-        return $carrera;
-        
-    } catch (Exception $e) {
-        error_log("Error en obtenerCarreraPorId: " . $e->getMessage());
-        
-        // REGISTRAR EN AUDITORÍA - ERROR AL OBTENER CARRERA
-        if (function_exists('registrarAuditoria')) {
-            try {
-                registrarAuditoria(
-                    "ERROR", 
-                    "carreras", 
-                    $carrera_id, 
-                    null, 
-                    [
-                        'id_carrera' => $carrera_id,
-                        'error' => $e->getMessage()
-                    ], 
-                    "Consulta de Grado", 
-                    "Error al obtener información de carrera"
-                );
-            } catch (Exception $auditError) {
-                error_log("Error en auditoría de error obtenerCarreraPorId: " . $auditError->getMessage());
-            }
-        }
-        
-        return null;
-    }
-}
-}
+// (Definición duplicada de obtenerCarreraPorId eliminada — ver implementación principal)
 
 //NOTAS PASADAS***************************************************************
 
@@ -17799,121 +17559,22 @@ function obtenerGruposNotasDefinitivas($filtro_profesor = '', $filtro_fecha_desd
 
 // Obtener información del grupo para notas definitivas - SOLO LECTURA, SIN AUDITORÍA
 function obtenerInfoGrupoDefinitivas($docente_id, $materia_id, $periodo_id) {
-    global $db;
-    
-    $query = "SELECT ud.nombre as nombre_docente, ud.idusuario as cedula_docente, 
-                     m.nombre_materia, m.cod_materia,
-                     pa.nombre_periodo, s.codigo_seccion, c.nombre_carrera, 
-                     t.nombre_trayecto, t.id_trayecto, t.numero_trayecto,
-                     a.nombre as nombre_admin
-              FROM notas_definitivas nd
-              INNER JOIN users ud ON nd.id_docente = ud.id
-              INNER JOIN materias m ON nd.id_materia = m.id_materia
-              INNER JOIN periodos_academicos pa ON nd.id_periodo = pa.id_periodo
-              INNER JOIN docente_seccion ds ON nd.id_docente = ds.id_usuario 
-                                           AND nd.id_materia = ds.id_materia
-              INNER JOIN secciones s ON ds.id_seccion = s.id_seccion
-              INNER JOIN carreras c ON s.id_carrera = c.id_carrera
-              INNER JOIN trayectos t ON s.id_trayecto = t.id_trayecto
-              LEFT JOIN users a ON nd.id_admin_aprobador = a.id
-              WHERE nd.id_docente = ? 
-              AND nd.id_materia = ? 
-              AND nd.id_periodo = ?
-              LIMIT 1";
-    
-    $stmt = $db->prepare($query);
-    $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
-    $stmt->execute();
-    return $stmt->get_result()->fetch_assoc();
+    return _obtenerInfoGrupoPorTabla($docente_id, $materia_id, $periodo_id, true);
 }
 
 // Obtener estudiantes del grupo para notas definitivas - SOLO LECTURA, SIN AUDITORÍA
 function obtenerEstudiantesGrupoDefinitivas($docente_id, $materia_id, $periodo_id) {
-    global $db;
-    
-    $query = "SELECT nd.*, u.nombre as nombre_estudiante, u.idusuario as cedula,
-                     nd.fecha_registro, nd.soporte, nd.tipo_archivo
-              FROM notas_definitivas nd
-              INNER JOIN users u ON nd.id_usuario = u.id
-              WHERE nd.id_docente = ? 
-              AND nd.id_materia = ? 
-              AND nd.id_periodo = ?
-              ORDER BY u.nombre";
-    
-    $stmt = $db->prepare($query);
-    $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
-    $stmt->execute();
-    return $stmt->get_result();
+    return _obtenerEstudiantesGrupoPorTabla($docente_id, $materia_id, $periodo_id, true);
 }
 
 // Obtener información de soporte del grupo para notas definitivas - SOLO LECTURA, SIN AUDITORÍA
 function obtenerSoporteGrupoDefinitivas($docente_id, $materia_id, $periodo_id) {
-    global $db;
-    
-    $query = "SELECT DISTINCT soporte, tipo_archivo, fecha_registro
-              FROM notas_definitivas 
-              WHERE id_docente = ? 
-              AND id_materia = ? 
-              AND id_periodo = ?
-              AND soporte IS NOT NULL
-              LIMIT 1";
-    
-    $stmt = $db->prepare($query);
-    $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    if ($result->num_rows > 0) {
-        return $result->fetch_assoc();
-    }
-    
-    return null;
+    return _obtenerSoporteGrupoPorTabla($docente_id, $materia_id, $periodo_id, true);
 }
 
 // Obtener estadísticas del grupo según el id_trayecto para notas definitivas - SOLO LECTURA, SIN AUDITORÍA
 function obtenerEstadisticasGrupoDefinitivas($docente_id, $materia_id, $periodo_id, $id_trayecto) {
-    global $db;
-    
-    $query = "SELECT nd.trayecto_0, nd.trayecto_1, nd.trayecto_2, nd.trayecto_3, nd.trayecto_4
-              FROM notas_definitivas nd
-              WHERE nd.id_docente = ? 
-              AND nd.id_materia = ? 
-              AND nd.id_periodo = ?";
-    
-    $stmt = $db->prepare($query);
-    $stmt->bind_param("iii", $docente_id, $materia_id, $periodo_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    $total_estudiantes = 0;
-    $suma_total = 0;
-    $aprobados = 0;
-    $reprobados = 0;
-    
-    while ($nota = $result->fetch_assoc()) {
-        $total_estudiantes++;
-        
-        // Calcular promedio según el id_trayecto de la sección
-        $promedio_estudiante = calcularPromedioPorTrayecto($nota, $id_trayecto);
-        $suma_total += $promedio_estudiante;
-        
-        // Aprobados desde 12 puntos
-        if ($promedio_estudiante >= 12) {
-            $aprobados++;
-        } else {
-            $reprobados++;
-        }
-    }
-    
-    $promedio_general = $total_estudiantes > 0 ? round($suma_total / $total_estudiantes, 1) : 0;
-    
-    return [
-        'total_estudiantes' => $total_estudiantes,
-        'promedio_general' => $promedio_general,
-        'aprobados' => $aprobados,
-        'reprobados' => $reprobados,
-        'id_trayecto' => $id_trayecto
-    ];
+    return _obtenerEstadisticasGrupoPorTabla($docente_id, $materia_id, $periodo_id, $id_trayecto, true);
 }
 
 
@@ -19169,23 +18830,27 @@ function cambiarEstadoBanco($id, $nuevo_status) {
 /**
  * Eliminar banco institucional
  */
-function eliminarBanco($id) {
+function _eliminarRegistroConAuditoria($tabla, $id, $modulo, $etiqueta) {
     global $db;
     $id = intval($id);
     if ($id <= 0) return ['success' => false, 'message' => 'ID inválido'];
-    
-    $stmt = $db->prepare("DELETE FROM bancos WHERE id = ?");
+
+    $stmt = $db->prepare("DELETE FROM {$tabla} WHERE id = ?");
     $stmt->bind_param("i", $id);
     if ($stmt->execute()) {
         $stmt->close();
         if (function_exists('registrarAuditoria')) {
-            registrarAuditoria("DELETE", "bancos", $id, null, null, "Bancos", "Banco eliminado ID: {$id}");
+            registrarAuditoria("DELETE", $tabla, $id, null, null, $modulo, "{$etiqueta} eliminado ID: {$id}");
         }
-        return ['success' => true, 'message' => 'Banco eliminado exitosamente'];
+        return ['success' => true, 'message' => "{$etiqueta} eliminado exitosamente"];
     }
     $err = $stmt->error;
     $stmt->close();
-    return ['success' => false, 'message' => 'Error al eliminar banco: ' . $err];
+    return ['success' => false, 'message' => "Error al eliminar {$etiqueta}: " . $err];
+}
+
+function eliminarBanco($id) {
+    return _eliminarRegistroConAuditoria('bancos', $id, 'Bancos', 'Banco');
 }
 
 // ==============================================================================
@@ -19302,22 +18967,7 @@ function cambiarEstadoMetodoPago($id, $nuevo_status) {
  * Eliminar un método de pago
  */
 function eliminarMetodoPago($id) {
-    global $db;
-    $id = intval($id);
-    if ($id <= 0) return ['success' => false, 'message' => 'ID inválido'];
-    
-    $stmt = $db->prepare("DELETE FROM metodos_pago WHERE id = ?");
-    $stmt->bind_param("i", $id);
-    if ($stmt->execute()) {
-        $stmt->close();
-        if (function_exists('registrarAuditoria')) {
-            registrarAuditoria("DELETE", "metodos_pago", $id, null, null, "Métodos de Pago", "Método de pago eliminado ID: {$id}");
-        }
-        return ['success' => true, 'message' => 'Método de pago eliminado exitosamente'];
-    }
-    $err = $stmt->error;
-    $stmt->close();
-    return ['success' => false, 'message' => 'Error al eliminar método: ' . $err];
+    return _eliminarRegistroConAuditoria('metodos_pago', $id, 'Métodos de Pago', 'Método de pago');
 }
 
 // ==============================================================================
@@ -20161,98 +19811,7 @@ function verificarEstadosNotas($estudiantes, $materia_id, $periodo_id, $docente_
 
 
 
-if (!function_exists('buscarEstudiantePorCedula')) {
-/**
- * Buscar estudiante por cédula
- */
-function buscarEstudiantePorCedula($cedula) {
-    global $db;
-    
-    try {
-        $query = "SELECT id, idusuario, nombre, carrera 
-                  FROM users 
-                  WHERE idusuario = ? 
-                  AND estudiante = 1 
-                  AND status = 1";
-        
-        $stmt = $db->prepare($query);
-        if (!$stmt) {
-            throw new Exception("Error en preparación: " . $db->error);
-        }
-
-        $stmt->bind_param("s", $cedula);
-        if (!$stmt->execute()) {
-            throw new Exception("Error en ejecución: " . $stmt->error);
-        }
-
-        $result = $stmt->get_result();
-        $estudiantes = [];
-        while ($row = $result->fetch_assoc()) {
-            $estudiantes[] = $row;
-        }
-
-        $stmt->close();
-        
-        // Si hay múltiples resultados, devolver el array completo
-        if (count($estudiantes) > 1) {
-            return $estudiantes;
-        }
-        // Si hay un solo resultado, devolverlo directamente
-        elseif (count($estudiantes) == 1) {
-            return $estudiantes[0];
-        }
-        // Si no hay resultados
-        else {
-            return false;
-        }
-        
-    } catch (Exception $e) {
-        error_log("Error al buscar estudiante: " . $e->getMessage());
-        return false;
-    }
-}
-}
-
-/**
- * Función auxiliar para buscar carreras por nombre
- */
-
-/**
- * Obtener estudiante por ID
- */
-if (!function_exists('obtenerEstudiantePorId')) {
-function obtenerEstudiantePorId($id) {
-    global $db;
-    
-    try {
-        $query = "SELECT id, idusuario, nombre, carrera 
-                  FROM users 
-                  WHERE id = ? 
-                  AND estudiante = 1 
-                  LIMIT 1";
-        
-        $stmt = $db->prepare($query);
-        if (!$stmt) {
-            throw new Exception("Error en preparación: " . $db->error);
-        }
-
-        $stmt->bind_param("i", $id);
-        if (!$stmt->execute()) {
-            throw new Exception("Error en ejecución: " . $stmt->error);
-        }
-
-        $result = $stmt->get_result();
-        $estudiante = $result->fetch_assoc();
-        $stmt->close();
-        
-        return $estudiante;
-        
-    } catch (Exception $e) {
-        error_log("Error al obtener estudiante: " . $e->getMessage());
-        return false;
-    }
-}
-}
+// (Definiciones duplicadas de buscarEstudiantePorCedula y obtenerEstudiantePorId eliminadas — ver implementaciones principales)
 
 /**
  * Obtener carreras de un estudiante
@@ -20544,6 +20103,9 @@ function inscribirEstudianteEnMateria($usuario_id, $id_materia, $id_seccion, $id
     $stmt->bind_param('iiii', $usuario_id, $id_materia, $id_seccion, $id_periodo);
     $result = $stmt->execute();
     $stmt->close();
+    if ($result) {
+        reactivarEstudiantesPorIds($db, $usuario_id);
+    }
     
     return $result;
 }
@@ -25200,86 +24762,44 @@ function getAvailableProfiles() {
 
 
 
-function requireAdmin() {
+function _requirePerfil($perfilRequerido, $validadorFn, $mensajeError, $permitirAdminComoSuperUser = false) {
   if (!isLoggedIn()) {
       $_SESSION['msg'] = "Debe iniciar sesión primero";
       header('location: ../login.php');
       exit;
   }
-  
+
   if (!isset($_SESSION['current_profile'])) {
       header('location: ../profile_selector.php');
       exit;
   }
-  
-  if ($_SESSION['current_profile'] !== 'admin' || !isAdmin()) {
-      $_SESSION['error'] = "Acceso denegado: Se requieren privilegios de administrador";
-      header('location: ../' . $_SESSION['current_profile'] . '/home.php');
-      exit;
-  }
-}
 
-
-
-function requireSuperUser() {
-  if (!isLoggedIn()) {
-      $_SESSION['msg'] = "Debe iniciar sesión primero";
-      header('location: ../login.php');
-      exit;
-  }
-  
-  if (!isset($_SESSION['current_profile'])) {
-      header('location: ../profile_selector.php');
-      exit;
-  }
-  
-  if (($_SESSION['current_profile'] !== 'super_user' && $_SESSION['current_profile'] !== 'admin') || !isSuperUser()) {
-      $_SESSION['error'] = "Acceso denegado: Se requieren privilegios de superusuario";
-      // Redirige al home correspondiente o al dashboard principal
+  $perfilActual = $_SESSION['current_profile'];
+  $perfilValido = ($perfilActual === $perfilRequerido) || ($permitirAdminComoSuperUser && $perfilActual === 'admin');
+  if (!$perfilValido || !$validadorFn()) {
+      $_SESSION['error'] = $mensajeError;
       $redirect = isset($_SESSION['current_profile']) ? '../' . $_SESSION['current_profile'] . '/home.php' : '../index.php';
       header('location: ' . $redirect);
       exit;
   }
 }
 
+function requireAdmin() {
+  _requirePerfil('admin', 'isAdmin', "Acceso denegado: Se requieren privilegios de administrador");
+}
+
+function requireSuperUser() {
+  _requirePerfil('super_user', 'isSuperUser', "Acceso denegado: Se requieren privilegios de superusuario", true);
+}
+
 // Función para verificar acceso de docente
 function requireDocente() {
-  if (!isLoggedIn()) {
-      $_SESSION['msg'] = "Debe iniciar sesión primero";
-      header('location: ../login.php');
-      exit;
-  }
-
-  if (!isset($_SESSION['current_profile'])) {
-      header('location: ../profile_selector.php');
-      exit;
-  }
-
-  if ($_SESSION['current_profile'] !== 'docente' || !isDocente()) {
-      $_SESSION['error'] = "Acceso denegado: Se requieren privilegios de docente";
-      header('location: ../' . $_SESSION['current_profile'] . '/home.php');
-      exit;
-  }
+  _requirePerfil('docente', 'isDocente', "Acceso denegado: Se requieren privilegios de docente");
 }
 
 // Función para verificar acceso de estudiante
 function requireEstudiante() {
-  if (!isLoggedIn()) {
-      $_SESSION['msg'] = "Debe iniciar sesión primero";
-      header('location: ../login.php');
-      exit;
-  }
-
-  if (!isset($_SESSION['current_profile'])) {
-      header('location: ../profile_selector.php');
-      exit;
-  }
-
-  if ($_SESSION['current_profile'] !== 'estudiante' || !isEstudiante()) {
-      $_SESSION['error'] = "Acceso denegado: Se requieren privilegios de estudiante";
-      header('location: ../' . $_SESSION['current_profile'] . '/home.php');
-      exit;
-  }
+  _requirePerfil('estudiante', 'isEstudiante', "Acceso denegado: Se requieren privilegios de estudiante");
 }
 
 
@@ -25352,19 +24872,22 @@ function e($val){
 	return mysqli_real_escape_string($db, trim($val));
 }
 
-function display_error() {
-	global $errors;
-
-	if (count($errors) > 0){
+function _renderAlertErrors($errorList) {
+	if (!empty($errorList) && count($errorList) > 0){
 		echo '<div class="alert alert-danger alert-dismissible fade show" role="alert">';
-			foreach ($errors as $error){
-				echo $error;
+			foreach ($errorList as $err){
+				echo $err;
 				echo '<button type="button" class="close" data-dismiss="alert" aria-label="Close">
 				<span aria-hidden="true">&times;</span>
 			  </button>';
 			}
 		echo '</div>';
 	}
+}
+
+function display_error() {
+	global $errors;
+	_renderAlertErrors($errors);
 }
 
 
@@ -25693,45 +25216,37 @@ function getUserById($id){
 
 
 
+function _renderSelectOptions($table, $valueCol, $labelCol = null, $orderBy = null) {
+  global $db;
+  $labelCol = $labelCol ?? $valueCol;
+  $orderSql = $orderBy ? " ORDER BY {$orderBy}" : "";
+  $query = "SELECT {$valueCol}, {$labelCol} FROM {$table}{$orderSql}";
+  $results = mysqli_query($db, $query);
+  if ($results) {
+    while ($valores = mysqli_fetch_array($results)) {
+      echo '<option value="' . $valores[$valueCol] . '">' . $valores[$labelCol] . '</option>';
+    }
+  }
+}
+
 // LISTAR BANCO EMISOR
 function banco_emisor(){
-  global $db;
-  $query = "SELECT * FROM banco_emisor ORDER BY banco_emisor";
-  $results = mysqli_query($db, $query);
-  while ($valores = mysqli_fetch_array($results)) {
-    echo '<option value="'.$valores['banco_emisor'].'">'.$valores['banco_emisor'].'</option>';
-  }
+  _renderSelectOptions('banco_emisor', 'banco_emisor', 'banco_emisor', 'banco_emisor');
 }
 
 // LISTAR SECCIONES
 function seccion(){
-  global $db;
-  $query = "SELECT * FROM seccion ORDER BY seccion";
-  $results = mysqli_query($db, $query);
-  while ($valores = mysqli_fetch_array($results)) {
-    echo '<option value="'.$valores['seccion'].'">'.$valores['seccion'].'</option>';
-  }
+  _renderSelectOptions('seccion', 'seccion', 'seccion', 'seccion');
 }
-
 
 // LISTAR BANCO DESTINO
 function banco_destino(){
-  global $db;
-  $query = "SELECT * FROM banco_destino";
-  $results = mysqli_query($db, $query);
-  while ($valores = mysqli_fetch_array($results)) {
-    echo '<option value="'.$valores['banco_destino'].'">'.$valores['banco_destino'].'</option>';
-  }
+  _renderSelectOptions('banco_destino', 'banco_destino');
 }
 
 // LISTAR TIPO DE USUARIO
 function user_type(){
-  global $db;
-  $query = "SELECT * FROM user_types";
-  $results = mysqli_query($db, $query);
-  while ($valores = mysqli_fetch_array($results)) {
-    echo '<option value="'.$valores['user_type'].'">'.$valores['descripcion'].'</option>';
-  }
+  _renderSelectOptions('user_types', 'user_type', 'descripcion');
 }
 
 // GENERA NUMERO ALEATORIO
@@ -25820,8 +25335,24 @@ function login(){
     }
     
     if (count($errors) == 0) {
-        // Buscar usuario sin aplicar hash a la contraseña aún
-        $query = "SELECT * FROM users WHERE (username='$username' OR email='$username') LIMIT 1";
+        // Buscar usuario por username, correo, idusuario o cédula numérica (acepta 30692052, V30692052, V-30692052, 8603527, V-08603527)
+        $conds = ["username='$username'", "email='$username'", "idusuario='$username'"];
+        $digitsLogin = preg_replace('/[^0-9]/', '', (string)$_POST['username']);
+        if ($digitsLogin !== '' && preg_match('/^[VEve]?-?\d{5,10}$/', trim((string)$_POST['username']))) {
+            $dClean = ltrim($digitsLogin, '0');
+            $dPad8 = str_pad($dClean, 8, '0', STR_PAD_LEFT);
+            $variantes = array_unique([
+                'V-' . $digitsLogin, 'V' . $digitsLogin, 'E-' . $digitsLogin, 'E' . $digitsLogin, $digitsLogin,
+                'V-' . $dClean, 'V' . $dClean, 'E-' . $dClean, 'E' . $dClean, $dClean,
+                'V-' . $dPad8, 'V' . $dPad8, 'E-' . $dPad8, 'E' . $dPad8,
+            ]);
+            $inList = implode(',', array_map(function ($v) use ($db) {
+                return "'" . mysqli_real_escape_string($db, $v) . "'";
+            }, $variantes));
+            $conds[] = "username IN ($inList)";
+            $conds[] = "idusuario IN ($inList)";
+        }
+        $query = "SELECT * FROM users WHERE (" . implode(' OR ', $conds) . ") LIMIT 1";
         $results = mysqli_query($db, $query);
 
         if (mysqli_num_rows($results) == 1) { // user found
@@ -25987,17 +25518,7 @@ function visita() {
 // MOSTRAR ERROR
 function display_error2() {
   global $error;
-
-  if (count($error) > 0){
-    echo '<div class="alert alert-danger alert-dismissible fade show" role="alert">';
-    foreach ($error as $error){
-      echo $error;
-      echo '<button type="button" class="close" data-dismiss="alert" aria-label="Close">
-      <span aria-hidden="true">&times;</span>
-      </button>';
-    }
-    echo '</div>';
-  }
+  _renderAlertErrors($error);
 }
 
 // VERIFICAR STATUS DE USUARIO
@@ -28278,4 +27799,168 @@ if (!function_exists('renderizarOpcionesMateriasPorTrayecto')) {
     }
 }
 
+/**
+ * Reactiva automáticamente a uno o varios estudiantes (users.status = 1)
+ * cuando se inscriben en una sección, materia o período.
+ * Solo afecta registros con estudiante = 1 que actualmente estén inactivos (status = 0).
+ *
+ * @param mysqli $db
+ * @param array|int $ids ID o lista de IDs de usuarios
+ * @return int Número de estudiantes reactivados
+ */
+function reactivarEstudiantesPorIds($db, $ids) {
+    if (!$db) {
+        return 0;
+    }
+    if (!is_array($ids)) {
+        $ids = [$ids];
+    }
+    $cleanIds = array_values(array_unique(array_filter(array_map('intval', $ids), function ($v) {
+        return $v > 0;
+    })));
+    if (empty($cleanIds)) {
+        return 0;
+    }
+    $in = implode(',', $cleanIds);
+    $sql = "UPDATE users SET status = 1 WHERE id IN ($in) AND estudiante = 1 AND status = 0";
+    if ($db->query($sql)) {
+        return (int)$db->affected_rows;
+    }
+    return 0;
+}
 
+/**
+ * Simula o ejecuta la desactivación automática (status = 0) de estudiantes
+ * que no registran actividad académica (ni inscripción en sección/materia ni notas)
+ * en los últimos N períodos académicos.
+ *
+ * Nunca desactiva cuentas con roles administrativos o docentes
+ * (admin, super_user, docente, gestion_director_carrera).
+ *
+ * @param mysqli $db
+ * @param int $ultimosNPeriodos Cantidad de períodos recientes a evaluar (1 = solo el más reciente/activo, 2 = últimos 2 períodos, etc.)
+ * @param bool $soloSimular Si es true solo calcula los conteos sin modificar la BD
+ * @return array Resumen con períodos evaluados, activos actuales, a desactivar y desactivados
+ */
+function depurarEstudiantesInactivosPorPeriodos($db, $ultimosNPeriodos = 1, $soloSimular = false) {
+    $ultimosNPeriodos = max(1, min(6, (int)$ultimosNPeriodos));
+
+    // Tomar el período activo (o el último si no hay activo) y los períodos inmediatamente anteriores
+    $idActivoRef = 0;
+    $resAct = $db->query("SELECT id_periodo FROM periodos_academicos WHERE activo = 1 ORDER BY id_periodo DESC LIMIT 1");
+    if ($resAct && $rAct = $resAct->fetch_assoc()) {
+        $idActivoRef = (int)$rAct['id_periodo'];
+    }
+    $whereRef = $idActivoRef > 0 ? "WHERE id_periodo <= {$idActivoRef}" : "";
+
+    $periodos = [];
+    $resP = $db->query("
+        SELECT id_periodo, nombre_periodo, activo
+        FROM periodos_academicos
+        {$whereRef}
+        ORDER BY activo DESC, id_periodo DESC
+        LIMIT {$ultimosNPeriodos}
+    ");
+    if ($resP) {
+        while ($row = $resP->fetch_assoc()) {
+            $periodos[] = $row;
+        }
+    }
+
+    if (empty($periodos)) {
+        return [
+            'ok' => false,
+            'mensaje' => 'No hay períodos académicos registrados para evaluar.',
+            'periodos' => [],
+            'activos_totales' => 0,
+            'con_actividad' => 0,
+            'sin_actividad' => 0,
+            'desactivados' => 0,
+        ];
+    }
+
+    $periodoIds = array_map(function ($p) {
+        return (int)$p['id_periodo'];
+    }, $periodos);
+    $inPeriodos = implode(',', $periodoIds);
+
+    // Filtro estricto: solo estudiantes puros activos (nunca admins/docentes/directores)
+    $whereSoloEstudiantes = "
+        u.estudiante = 1
+        AND COALESCE(u.admin, 0) = 0
+        AND COALESCE(u.super_user, 0) = 0
+        AND COALESCE(u.docente, 0) = 0
+        AND COALESCE(u.gestion_director_carrera, 0) = 0
+        AND u.status = 1
+    ";
+
+    $condicionActividad = "
+        EXISTS (
+            SELECT 1 FROM estudiante_seccion es
+            INNER JOIN secciones s ON s.id_seccion = es.id_seccion
+            WHERE es.id_usuario = u.id AND s.id_periodo IN ({$inPeriodos})
+        )
+        OR EXISTS (
+            SELECT 1 FROM estudiante_materias em
+            WHERE em.id_usuario = u.id AND em.id_periodo IN ({$inPeriodos})
+        )
+        OR EXISTS (
+            SELECT 1 FROM notas_definitivas nd
+            WHERE nd.id_usuario = u.id AND nd.id_periodo IN ({$inPeriodos})
+        )
+    ";
+
+    $activosTotales = 0;
+    $sinActividad = 0;
+
+    $rTot = $db->query("SELECT COUNT(*) AS c FROM users u WHERE {$whereSoloEstudiantes}");
+    if ($rTot && $row = $rTot->fetch_assoc()) {
+        $activosTotales = (int)$row['c'];
+    }
+
+    $rSin = $db->query("SELECT COUNT(*) AS c FROM users u WHERE {$whereSoloEstudiantes} AND NOT ({$condicionActividad})");
+    if ($rSin && $row = $rSin->fetch_assoc()) {
+        $sinActividad = (int)$row['c'];
+    }
+
+    $desactivados = 0;
+    if (!$soloSimular && $sinActividad > 0) {
+        $sqlUpd = "
+            UPDATE users u
+            SET u.status = 0
+            WHERE {$whereSoloEstudiantes}
+              AND NOT ({$condicionActividad})
+        ";
+        if ($db->query($sqlUpd)) {
+            $desactivados = (int)$db->affected_rows;
+            if (function_exists('registrarAuditoria')) {
+                try {
+                    registrarAuditoria(
+                        'UPDATE',
+                        'users',
+                        null,
+                        ['activos_antes' => $activosTotales],
+                        [
+                            'desactivados' => $desactivados,
+                            'ultimos_n_periodos' => $ultimosNPeriodos,
+                            'periodos_evaluados' => array_column($periodos, 'nombre_periodo'),
+                        ],
+                        'Estudiantes',
+                        'Depuración automática de estudiantes sin actividad en períodos recientes'
+                    );
+                } catch (Exception $e) {
+                    error_log('Error en auditoría depurarEstudiantesInactivosPorPeriodos: ' . $e->getMessage());
+                }
+            }
+        }
+    }
+
+    return [
+        'ok' => true,
+        'periodos' => $periodos,
+        'activos_totales' => $activosTotales,
+        'con_actividad' => max(0, $activosTotales - $sinActividad),
+        'sin_actividad' => $sinActividad,
+        'desactivados' => $desactivados,
+    ];
+}

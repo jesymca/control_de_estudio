@@ -154,7 +154,7 @@ $infoTrayecto = function_exists('obtenerInfoTrayecto') ? obtenerInfoTrayecto($tr
 ];
 
 // Asignar variables de texto formateadas
-$cedula_estudiante = trim($estudiante['idusuario'] ?? '');
+$cedula_estudiante = preg_replace('/^[VEve]-?\s*/', '', trim($estudiante['idusuario'] ?? ''));
 $nombre_estudiante = mb_strtoupper(trim($estudiante['nombre'] ?? ''), 'UTF-8');
 $nombre_carrera = mb_strtoupper(trim($carrera['nombre_carrera'] ?? 'PROGRAMA NACIONAL DE FORMACIÓN'), 'UTF-8');
 $cod_carrera = mb_strtoupper(trim($carrera['cod_carrera'] ?? 'N/A'), 'UTF-8');
@@ -1364,6 +1364,80 @@ switch ($tipo) {
         $pdf->Output('I', "Carta_Culminacion_" . $cedula_estudiante . ".pdf");
         exit();
 
+
+    // -------------------------------------------------------------------------------------
+    // Q2. CONSTANCIA DE BUENA CONDUCTA
+    // -------------------------------------------------------------------------------------
+    case 'buena_conducta':
+        $pdf = new ConstanciaInstitucionalPDF('P', 'mm', 'Letter');
+        $pdf->documentTitle = "CONSTANCIA DE BUENA CONDUCTA";
+        $pdf->SetMargins(25, 25, 25);
+        $pdf->AddPage();
+        $pdf->SetFont('Arial', '', 11);
+
+        $pdf->Write(6, txtPDF("Quien suscribe "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("Dra. Zorangel E. Aponte Q."));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", titular de la cédula de identidad "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("V.-7.153.528"));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(". Jefa de Control de Estudios de la Universidad Politécnica Territorial de Puerto Cabello (UPTPC), hace constar por medio de la presente que el (la) Ciudadano (a):"));
+
+        $pdf->Ln(12);
+        $pdf->SetFont('Arial', 'B', 12);
+        $pdf->Cell(0, 8, txtPDF($nombre_estudiante), 0, 1, 'C');
+        $pdf->Ln(5);
+
+        $pdf->SetFont('Arial', '', 11);
+        $pdf->Write(6, txtPDF("Titular de la Cédula de Identidad "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("V-" . $cedula_estudiante));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", estudiante del Programa Nacional de Formación en "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF($nombre_carrera));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", ha observado "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("BUENA CONDUCTA"));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(" y cumplimiento de las normas disciplinarias y académicas durante su permanencia en esta Casa de Estudios, no registrando sanciones disciplinarias en su expediente."));
+
+        $pdf->Ln(14);
+        $pdf->renderFechaLegalCentrada();
+        $pdf->renderFirmaControlEstudios();
+
+        ob_end_clean();
+        $pdf->Output('I', "Constancia_Buena_Conducta_" . $cedula_estudiante . ".pdf");
+        exit();
+
+    // -------------------------------------------------------------------------------------
+    // Q3. CERTIFICACIÓN PARA TRÁMITES GTU (GESTIÓN DE TRÁMITES UNIVERSITARIOS)
+    // -------------------------------------------------------------------------------------
+    case 'certificacion_gtu':
+        $pdf = new ConstanciaInstitucionalPDF('P', 'mm', 'Letter');
+        $pdf->documentTitle = "CERTIFICACIÓN PARA TRÁMITES UNIVERSITARIOS (GTU)";
+        $pdf->SetMargins(25, 25, 25);
+        $pdf->AddPage();
+        $pdf->SetFont('Arial', '', 11);
+
+        $pdf->Write(6, txtPDF("Quien suscribe "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("Dra. Zorangel E. Aponte Q."));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", titular de la cédula de identidad "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("V.-7.153.528"));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(". Jefa de Control de Estudios de la Universidad Politécnica Territorial de Puerto Cabello (UPTPC), certifica a los fines del Sistema de Gestión de Trámites Universitarios (GTU) del MPPEU que los datos académicos del (de la) Ciudadano (a):"));
+
+        $pdf->Ln(12);
+        $pdf->SetFont('Arial', 'B', 12);
+        $pdf->Cell(0, 8, txtPDF($nombre_estudiante), 0, 1, 'C');
+        $pdf->Ln(5);
+
+        $pdf->SetFont('Arial', '', 11);
+        $pdf->Write(6, txtPDF("Titular de la Cédula de Identidad "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF("V-" . $cedula_estudiante));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", cursante/egresado del Programa de Formación en "));
+        $pdf->SetFont('Arial', 'B', 11); $pdf->Write(6, txtPDF($nombre_carrera));
+        $pdf->SetFont('Arial', '', 11); $pdf->Write(6, txtPDF(", reposan debidamente verificados en los archivos físicos y digitales de la Dirección de Control de Estudios de esta Institución."));
+
+        $pdf->Ln(14);
+        $pdf->renderFechaLegalCentrada();
+        $pdf->renderFirmaControlEstudios();
+
+        ob_end_clean();
+        $pdf->Output('I', "Certificacion_GTU_" . $cedula_estudiante . ".pdf");
+        exit();
 
     // -------------------------------------------------------------------------------------
     // R. NOTAS CERTIFICADAS (CERTIFICACIÓN DE CALIFICACIONES)

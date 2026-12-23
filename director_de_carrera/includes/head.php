@@ -313,6 +313,11 @@ if (isAdmin()) {
                         <?php endif; ?>
                     </a>
                     <div class="dropdown-divider"></div>
+                    <!-- Mi Perfil -->
+                    <a title="Ver y editar mi perfil, correo, ubicación y contraseña" class="dropdown-item" href="mi_perfil.php">
+                        <i class="fas fa-id-card fa-fw text-primary"></i> Mi Perfil
+                    </a>
+
                     <a title="Cambiar Perfil de Usuario" class="dropdown-item" href="../profile_selector.php">
                         <i class="fas fa-user-edit fa-fw"></i> Cambiar Perfil
                     </a>

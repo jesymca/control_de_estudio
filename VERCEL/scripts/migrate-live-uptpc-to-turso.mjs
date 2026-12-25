@@ -32,17 +32,58 @@ const MYSQL_DB = process.env.MYSQL_DB || 'uptpc';
 
 const client = createClient({ url: TURSO_URL, authToken: TURSO_TOKEN });
 
+const USER_COLS = [
+  'id', 'idusuario', 'nombre', 'username', 'email', 'tlf', 'cel', 'direccion',
+  'ciudad', 'estado', 'municipio', 'parroquia', 'etnia', 'casaapto', 'punto_referencia',
+  'grupo_familiar', 'acargo_usted', 'fuente_ingresos', 'tipo_vivienda', 'tenencia_vivienda',
+  'enfermedad', 'discapacidad', 'titulos', 'institutos', 'potencialidades',
+  'status', 'user_type', 'password', 'api_key', 'carrera', 'carrera_di', 'genero',
+  'embarazada', 'edo_civil', 'num_telf_opc', 'sede', 'pais_titulo', 'legalizado_titulo', 'foto_perfil',
+  'usuario', 'estudiante', 'docente', 'admin', 'super_user',
+  'editar_user', 'editar_nota', 'editar_acceso', 'editar_valores', 'editar_estudiante',
+  'agregar_estudiante', 'agregar_docente', 'editar_docente', 'agregar_carrera', 'agregar_materia',
+  'editar_materia', 'pagos', 'auditoria', 'secciones', 'rela_materia_carrera',
+  'periodos_academicos', 'asig_secciones', 'asig_cursos', 'horarios', 'gestion_director_carrera',
+  'notas_cargadas', 'consultar_notas', 'consultar_notas_pasadas', 'tipos_pago', 'tipos_horario',
+  'horario_personal', 'respaldo_bd', 'gestionar_carrera', 'gestion_periodo_academico',
+  'gestion_asig_cursos', 'gestion_horario', 'titulos_re_materia', 'grado', 'gestion_grado',
+  'vocero', 'visita', 'constancias', 'preinscripciones', 'inscripcion_materias',
+  'aprobar_secciones', 'aulas', 'actas_calificacion', 'secretaria', 'ver_estudiantes',
+  'ver_docentes', 'mensajeria', 'fecha_nac', 'turno', 'fecha_graduacion', 'tomo', 'folio',
+  'rusnies', 'ira_historico', 'mencion', 'origen_registro', 'fecha_ingreso', 'fecha_act',
+];
+
 const DDL_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY, idusuario TEXT, nombre TEXT NOT NULL, username TEXT NOT NULL,
-    email TEXT, tlf TEXT, cel TEXT, direccion TEXT, status INTEGER DEFAULT 1,
-    user_type TEXT DEFAULT 'user', password TEXT, carrera INTEGER, genero TEXT,
-    foto_perfil TEXT, estudiante INTEGER DEFAULT 0, docente INTEGER DEFAULT 0,
-    admin INTEGER DEFAULT 0, super_user INTEGER DEFAULT 0, grado INTEGER DEFAULT 0,
-    constancias INTEGER DEFAULT 0, secciones INTEGER DEFAULT 0, auditoria INTEGER DEFAULT 0,
-    fecha_nac TEXT, turno TEXT, fecha_graduacion TEXT, tomo TEXT, folio TEXT,
-    rusnies TEXT, ira_historico REAL, mencion TEXT, origen_registro TEXT,
-    fecha_ingreso TEXT DEFAULT CURRENT_TIMESTAMP
+    email TEXT, tlf TEXT, cel TEXT, direccion TEXT, ciudad TEXT, estado TEXT, municipio TEXT,
+    parroquia TEXT, etnia TEXT DEFAULT 'Ninguna', casaapto TEXT, punto_referencia TEXT,
+    grupo_familiar TEXT, acargo_usted TEXT, fuente_ingresos TEXT, tipo_vivienda TEXT,
+    tenencia_vivienda TEXT, enfermedad TEXT, discapacidad TEXT, titulos TEXT, institutos TEXT,
+    potencialidades TEXT, status INTEGER DEFAULT 1, user_type TEXT DEFAULT 'user', password TEXT,
+    api_key TEXT, carrera INTEGER, carrera_di INTEGER, genero TEXT, embarazada INTEGER DEFAULT 0,
+    edo_civil TEXT, num_telf_opc TEXT, sede TEXT, pais_titulo TEXT, legalizado_titulo TEXT,
+    foto_perfil TEXT, usuario TEXT, estudiante INTEGER DEFAULT 0, docente INTEGER DEFAULT 0,
+    admin INTEGER DEFAULT 0, super_user INTEGER DEFAULT 0, editar_user INTEGER DEFAULT 0,
+    editar_nota INTEGER DEFAULT 0, editar_acceso INTEGER DEFAULT 0, editar_valores INTEGER DEFAULT 0,
+    editar_estudiante INTEGER DEFAULT 0, agregar_estudiante INTEGER DEFAULT 0, agregar_docente INTEGER DEFAULT 0,
+    editar_docente INTEGER DEFAULT 0, agregar_carrera INTEGER DEFAULT 0, agregar_materia INTEGER DEFAULT 0,
+    editar_materia INTEGER DEFAULT 0, pagos INTEGER DEFAULT 0, auditoria INTEGER DEFAULT 0,
+    secciones INTEGER DEFAULT 0, rela_materia_carrera INTEGER DEFAULT 0, periodos_academicos INTEGER DEFAULT 0,
+    asig_secciones INTEGER DEFAULT 0, asig_cursos INTEGER DEFAULT 0, horarios INTEGER DEFAULT 0,
+    gestion_director_carrera INTEGER DEFAULT 0, notas_cargadas INTEGER DEFAULT 0,
+    consultar_notas INTEGER DEFAULT 0, consultar_notas_pasadas INTEGER DEFAULT 0,
+    tipos_pago INTEGER DEFAULT 0, tipos_horario INTEGER DEFAULT 0, horario_personal INTEGER DEFAULT 0,
+    respaldo_bd INTEGER DEFAULT 0, gestionar_carrera INTEGER DEFAULT 0,
+    gestion_periodo_academico INTEGER DEFAULT 0, gestion_asig_cursos INTEGER DEFAULT 0,
+    gestion_horario INTEGER DEFAULT 0, titulos_re_materia INTEGER DEFAULT 0, grado INTEGER DEFAULT 0,
+    gestion_grado INTEGER DEFAULT 0, vocero INTEGER DEFAULT 0, visita INTEGER DEFAULT 0,
+    constancias INTEGER DEFAULT 0, preinscripciones INTEGER DEFAULT 0, inscripcion_materias INTEGER DEFAULT 0,
+    aprobar_secciones INTEGER DEFAULT 0, aulas INTEGER DEFAULT 0, actas_calificacion INTEGER DEFAULT 0,
+    secretaria INTEGER DEFAULT 0, ver_estudiantes INTEGER DEFAULT 0, ver_docentes INTEGER DEFAULT 0,
+    mensajeria INTEGER DEFAULT 0, fecha_nac TEXT, turno TEXT, fecha_graduacion TEXT, tomo TEXT,
+    folio TEXT, rusnies TEXT, ira_historico REAL, mencion TEXT, origen_registro TEXT,
+    fecha_ingreso TEXT DEFAULT CURRENT_TIMESTAMP, fecha_act TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS carreras (
     id_carrera INTEGER PRIMARY KEY, nombre_carrera TEXT NOT NULL, cod_carrera TEXT NOT NULL,
@@ -54,6 +95,7 @@ const DDL_STATEMENTS = [
     id_materia INTEGER PRIMARY KEY, cod_materia TEXT NOT NULL, pnf_ptf TEXT,
     pensum_origen TEXT, nombre_materia TEXT NOT NULL, creditos INTEGER DEFAULT 3,
     nota_minima_aprobatoria REAL DEFAULT 12, activa INTEGER DEFAULT 1,
+    horas_teoricas INTEGER DEFAULT 0, horas_practicas INTEGER DEFAULT 0,
     trayecto INTEGER DEFAULT 0, semestre_pnf TEXT, divicion_pnf INTEGER,
     nota_pnf TEXT, cod_mat_libro_rector TEXT, cod_mat_ant TEXT,
     grado_pnf TEXT, es_electiva INTEGER DEFAULT 0,
@@ -61,11 +103,11 @@ const DDL_STATEMENTS = [
   )`,
   `CREATE TABLE IF NOT EXISTS periodos_academicos (
     id_periodo INTEGER PRIMARY KEY, nombre_periodo TEXT NOT NULL, codigo_lapso TEXT,
-    fecha_inicio TEXT, fecha_fin TEXT, activo INTEGER DEFAULT 0
+    fecha_inicio TEXT, fecha_fin TEXT, activo INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
   `CREATE TABLE IF NOT EXISTS secciones (
     id_seccion INTEGER PRIMARY KEY, codigo_seccion TEXT NOT NULL, id_carrera INTEGER NOT NULL,
-    id_trayecto INTEGER NOT NULL, id_periodo INTEGER NOT NULL,
+    turno TEXT, numero_seccion INTEGER, id_trayecto INTEGER NOT NULL, id_periodo INTEGER NOT NULL,
     capacidad_maxima INTEGER DEFAULT 35, estatus TEXT DEFAULT 'activa', status TEXT DEFAULT 'Aprobada'
   )`,
   `CREATE TABLE IF NOT EXISTS estudiante_seccion (
@@ -73,14 +115,84 @@ const DDL_STATEMENTS = [
     fecha_inscripcion TEXT DEFAULT CURRENT_TIMESTAMP, estatus TEXT DEFAULT 'activo',
     PRIMARY KEY (id_usuario, id_seccion)
   )`,
+  `CREATE TABLE IF NOT EXISTS docente_seccion (
+    id_docente_seccion INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL,
+    id_seccion INTEGER NOT NULL, id_materia INTEGER NOT NULL,
+    fecha_asignacion TEXT DEFAULT CURRENT_TIMESTAMP, estatus INTEGER DEFAULT 1
+  )`,
+  `CREATE TABLE IF NOT EXISTS docente_materia (
+    id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, id_materia INTEGER NOT NULL, fecha_asignacion TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS estudiante_materias (
+    id_inscripcion INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, id_materia INTEGER NOT NULL,
+    id_seccion INTEGER, id_periodo INTEGER NOT NULL, fecha_inscripcion TEXT, estatus TEXT DEFAULT 'activo', nota_final REAL
+  )`,
   `CREATE TABLE IF NOT EXISTS notas_definitivas (
     id INTEGER PRIMARY KEY, id_usuario INTEGER, id_materia INTEGER, id_periodo INTEGER,
     id_docente INTEGER, trayecto_0 REAL, trayecto_1 REAL, trayecto_2 REAL,
     trayecto_3 REAL, trayecto_4 REAL, nota_final REAL, nota_texto TEXT,
     tipo_evaluacion TEXT DEFAULT 'regular', tipo_examen TEXT DEFAULT 'T',
     acumulador REAL, codigo_seccion TEXT, electiva TEXT, carrera_letra TEXT,
-    origen TEXT DEFAULT 'sistema', fecha_registro TEXT, id_admin_aprobador INTEGER
+    origen TEXT DEFAULT 'sistema', fecha_registro TEXT, id_admin_aprobador INTEGER, fecha_carga TEXT
   )`,
+  `CREATE TABLE IF NOT EXISTS notas_pendientes (
+    id INTEGER PRIMARY KEY, id_usuario INTEGER, id_materia INTEGER, id_periodo INTEGER, id_docente INTEGER,
+    trayecto_0 INTEGER, trayecto_1 INTEGER, trayecto_2 INTEGER, trayecto_3 INTEGER, trayecto_4 INTEGER,
+    fecha_envio TEXT, estado TEXT DEFAULT 'en revision', soporte TEXT, tipo_archivo TEXT, fecha_subida TEXT,
+    estado_aprobacion_trimestre_1 TEXT DEFAULT 'pendiente', estado_aprobacion_trimestre_2 TEXT DEFAULT 'pendiente',
+    estado_aprobacion_trimestre_3 TEXT DEFAULT 'pendiente'
+  )`,
+  `CREATE TABLE IF NOT EXISTS notas_trimestres (
+    id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, id_materia INTEGER NOT NULL, id_periodo INTEGER NOT NULL,
+    id_docente INTEGER, trimestre_num INTEGER NOT NULL, nota REAL, estado TEXT DEFAULT 'pendiente',
+    fecha_registro TEXT DEFAULT CURRENT_TIMESTAMP, id_admin_aprobador INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS historial_cambios_notas (
+    id INTEGER PRIMARY KEY, id_nota INTEGER, trayecto INTEGER, nota_anterior REAL, nota_nueva REAL,
+    justificacion TEXT NOT NULL, id_admin INTEGER NOT NULL, fecha_cambio TEXT DEFAULT CURRENT_TIMESTAMP,
+    id_nota_trimestre INTEGER, id_usuario INTEGER, id_materia INTEGER, id_periodo INTEGER,
+    trimestre_1_anterior REAL, trimestre_2_anterior REAL, trimestre_3_anterior REAL,
+    trimestre_1_nuevo REAL, trimestre_2_nuevo REAL, trimestre_3_nuevo REAL
+  )`,
+  `CREATE TABLE IF NOT EXISTS carrera_materia (id_relacion INTEGER PRIMARY KEY, id_carrera INTEGER NOT NULL, id_materia INTEGER NOT NULL, semestre INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS mallas (id_malla INTEGER PRIMARY KEY, id_carrera INTEGER NOT NULL, codigo_malla TEXT NOT NULL, anio INTEGER NOT NULL, descripcion TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS malla_materia (id INTEGER PRIMARY KEY, id_malla INTEGER NOT NULL, id_materia INTEGER NOT NULL, semestre INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS prelaciones (id INTEGER PRIMARY KEY, id_carrera INTEGER NOT NULL, id_materia INTEGER NOT NULL, id_prerequisito INTEGER NOT NULL, tipo TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS horarios (id_horario INTEGER PRIMARY KEY, id_docente_seccion INTEGER NOT NULL, dia INTEGER NOT NULL, hora_inicio TEXT NOT NULL, hora_fin TEXT NOT NULL, aula TEXT)`,
+  `CREATE TABLE IF NOT EXISTS aulas (id INTEGER PRIMARY KEY, nave TEXT NOT NULL, aula TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS codigos_secciones (id INTEGER PRIMARY KEY, id_carrera INTEGER NOT NULL, codigo_inicio INTEGER NOT NULL, codigo_fin INTEGER NOT NULL, descripcion TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS titulos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, descripcion TEXT)`,
+  `CREATE TABLE IF NOT EXISTS titulo_materia (id_relacion INTEGER PRIMARY KEY, id_titulo INTEGER NOT NULL, id_materia INTEGER NOT NULL, prioridad INTEGER DEFAULT 1, fecha_creacion TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS graduados (id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, id_carrera INTEGER, fecha_graduacion TEXT, titulo_entregado INTEGER DEFAULT 0, fecha_entrega_titulo TEXT, acta_entrega TEXT, observaciones TEXT, estado TEXT DEFAULT 'cumple_requisitos', id_admin_graduacion INTEGER, id_admin_entrega_titulo INTEGER, fecha_registro TEXT DEFAULT CURRENT_TIMESTAMP, fecha_actualizacion TEXT)`,
+  `CREATE TABLE IF NOT EXISTS pagos (id INTEGER PRIMARY KEY, estudiante_id INTEGER, tipo_pago TEXT NOT NULL, otro_concepto TEXT, monto REAL NOT NULL, fecha_transaccion TEXT, metodo_pago TEXT DEFAULT 'Transferencia', banco_origen TEXT, banco_destino_id INTEGER, referencia TEXT, comprobante TEXT, status_pago TEXT DEFAULT 'aprobado', motivo_rechazo TEXT, fecha_pago TEXT DEFAULT CURRENT_TIMESTAMP, observaciones TEXT, registrado_por INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS tipo_pago (id INTEGER PRIMARY KEY, tipopago TEXT NOT NULL, precio REAL NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 1)`,
+  `CREATE TABLE IF NOT EXISTS bancos (id INTEGER PRIMARY KEY, nombre_banco TEXT NOT NULL, codigo_banco TEXT, tipo_cuenta TEXT, numero_cuenta TEXT, titular TEXT, rif_cedula TEXT, telefono_pago_movil TEXT, status INTEGER NOT NULL DEFAULT 1, status_transferencia INTEGER DEFAULT 1, status_pago_movil INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS metodos_pago (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, codigo TEXT NOT NULL, icono TEXT, descripcion TEXT, requiere_banco INTEGER DEFAULT 1, requiere_comprobante INTEGER DEFAULT 1, status INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS tipos_horario (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, horas_academicas INTEGER DEFAULT 0, horas_atendiendo INTEGER DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS tipo_horario_personal (id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, id_tipo_horario INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS secretaria_config (clave TEXT PRIMARY KEY, valor TEXT)`,
+  `CREATE TABLE IF NOT EXISTS secretaria_cupos (id INTEGER PRIMARY KEY, id_periodo INTEGER DEFAULT 0, carrera_id INTEGER NOT NULL, turno TEXT NOT NULL, cupos_totales INTEGER NOT NULL DEFAULT 0, numero_secciones INTEGER NOT NULL DEFAULT 1, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS secretaria_configuracion_carga (id INTEGER PRIMARY KEY, id_periodo INTEGER DEFAULT 0, trimestre_num INTEGER NOT NULL, fecha_inicio TEXT NOT NULL, fecha_fin TEXT NOT NULL, activo INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS preinscripcion (id INTEGER PRIMARY KEY, idusuario TEXT NOT NULL, nombre TEXT NOT NULL, username TEXT NOT NULL, email TEXT, tlf TEXT, cel TEXT, direccion TEXT, ciudad TEXT, estado TEXT, municipio TEXT, parroquia TEXT, comuna TEXT, etnia TEXT, casaapto TEXT, punto_referencia TEXT, grupo_familiar INTEGER DEFAULT 0, acargo_usted INTEGER DEFAULT 0, fuente_ingresos TEXT, tipo_vivienda TEXT, tenencia_vivienda TEXT, enfermedad TEXT, discapacidad TEXT, titulos TEXT, institutos TEXT, pais_titulo TEXT, legalizado_titulo TEXT, turno TEXT, sede TEXT, potencialidades TEXT, carrera INTEGER, genero TEXT, edo_civil TEXT, fecha_nac TEXT, embarazada TEXT, num_telf_opc TEXT, fecha_ingreso TEXT, fecha_act TEXT, status TEXT DEFAULT 'Pendiente', user_type TEXT DEFAULT 'preinscrito', foto_perfil TEXT, aprobado_por INTEGER, fecha_aprobado TEXT, rechazado_por INTEGER, fecha_rechazo TEXT, motivo_rechazo TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS solicitudes_academicas (id INTEGER PRIMARY KEY, estudiante_id INTEGER NOT NULL, tipo_solicitud TEXT NOT NULL, accion TEXT, id_periodo INTEGER NOT NULL, id_carrera INTEGER NOT NULL, motivo TEXT NOT NULL, materias_data TEXT, seccion_origen_id INTEGER, seccion_destino_id INTEGER, status TEXT DEFAULT 'pendiente', fecha_solicitud TEXT DEFAULT CURRENT_TIMESTAMP, procesado_por INTEGER, fecha_procesado TEXT, motivo_rechazo TEXT, observacion_admin TEXT)`,
+  `CREATE TABLE IF NOT EXISTS mensajeria (id INTEGER PRIMARY KEY, id_usuario_remitente INTEGER NOT NULL, id_usuario_destinatario INTEGER NOT NULL, titulo TEXT NOT NULL, mensaje TEXT NOT NULL, fecha_envio TEXT DEFAULT CURRENT_TIMESTAMP, leido INTEGER DEFAULT 0, archivado_remitente INTEGER DEFAULT 0, archivado_destinatario INTEGER DEFAULT 0, eliminado_remitente INTEGER DEFAULT 0, eliminado_destinatario INTEGER DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS auditoria (id INTEGER PRIMARY KEY, usuario_id INTEGER NOT NULL, accion TEXT NOT NULL, tabla_afectada TEXT, registro_id INTEGER, fecha_hora TEXT DEFAULT CURRENT_TIMESTAMP, valores_antiguos TEXT, valores_nuevos TEXT, ip_origen TEXT, user_agent TEXT, modulo_sistema TEXT, descripcion TEXT)`,
+  `CREATE TABLE IF NOT EXISTS visitas (id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, ip TEXT NOT NULL, fecha_visita TEXT DEFAULT CURRENT_TIMESTAMP, web TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS password_resets (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, email TEXT NOT NULL, token TEXT NOT NULL, expira TEXT NOT NULL, usado INTEGER DEFAULT 0, creado_en TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS docente_amonestaciones (id INTEGER PRIMARY KEY, id_docente INTEGER NOT NULL, id_seccion INTEGER NOT NULL, id_materia INTEGER NOT NULL, id_periodo INTEGER NOT NULL, trimestre_num INTEGER NOT NULL, fecha_limite TEXT, estado TEXT DEFAULT 'pendiente_presentacion', fecha_alerta TEXT DEFAULT CURRENT_TIMESTAMP, habilitado_hasta TEXT, habilitado_por INTEGER, amonestacion_generada INTEGER DEFAULT 0, fecha_amonestacion TEXT, observaciones TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(id_docente, id_seccion, id_materia, id_periodo, trimestre_num))`,
+  `CREATE TABLE IF NOT EXISTS prosecuciones (id INTEGER PRIMARY KEY, id_usuario INTEGER NOT NULL, idusuario TEXT, carrera_origen INTEGER, carrera_destino INTEGER, titulo_obtenido TEXT, titulo_solicitado TEXT, turno TEXT, sede TEXT, telefono_contacto TEXT, email_contacto TEXT, direccion_actual TEXT, observaciones TEXT, estatus TEXT DEFAULT 'pendiente', fecha_solicitud TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS status (id INTEGER PRIMARY KEY, status TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS estado_civil (id INTEGER PRIMARY KEY, estado_civil TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tenencia_vivienda (id INTEGER PRIMARY KEY, tenencia TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tipo_cedula (id INTEGER PRIMARY KEY, tipo TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tipo_vivienda (id INTEGER PRIMARY KEY, vivienda TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ingresos (id INTEGER PRIMARY KEY, ingreso TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS genero (id INTEGER PRIMARY KEY, genero TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tipo_formacion (id INTEGER PRIMARY KEY, tipo TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS estados (id_estado INTEGER PRIMARY KEY, estado TEXT NOT NULL, iso TEXT)`,
+  `CREATE TABLE IF NOT EXISTS municipios (id_municipio INTEGER PRIMARY KEY, id_estado INTEGER NOT NULL, municipio TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS parroquias (id_parroquia INTEGER PRIMARY KEY, id_municipio INTEGER NOT NULL, parroquia TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ciudades (id_ciudad INTEGER PRIMARY KEY, id_estado INTEGER NOT NULL, ciudad TEXT NOT NULL, capital INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS pnf_pensum (id INTEGER PRIMARY KEY, pensum TEXT NOT NULL, descripcion TEXT NOT NULL, descripcion2 TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS pnf_directivos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, cedula TEXT NOT NULL, cargo TEXT NOT NULL, lugar TEXT NOT NULL, resolucion TEXT NOT NULL, gaceta TEXT NOT NULL, numero TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS pnf_seccion (id INTEGER PRIMARY KEY, seccion TEXT NOT NULL, descripcion TEXT NOT NULL)`,
@@ -163,66 +275,142 @@ async function streamMysqlToTurso(label, mysqlSql, tursoInsertSql, ncols, batchS
   console.log(`✅ ${label}: ${total} filas migradas a Turso.`);
 }
 
+async function queryMysqlText(sql) {
+  return new Promise((resolve) => {
+    const proc = spawn('mariadb', [
+      `-h${MYSQL_HOST}`,
+      `-u${MYSQL_USER}`,
+      `-p${MYSQL_PASS}`,
+      '--default-character-set=utf8mb4',
+      '--batch',
+      '--skip-column-names',
+      MYSQL_DB,
+      '-e',
+      sql,
+    ]);
+    let out = '';
+    proc.stdout.on('data', (d) => { out += d.toString(); });
+    proc.on('close', (code) => resolve(code === 0 ? out.trim() : ''));
+    proc.on('error', () => resolve(''));
+  });
+}
+
+async function getMysqlTables() {
+  const out = await queryMysqlText('SHOW TABLES');
+  return new Set(out ? out.split('\n').map((s) => s.trim()).filter(Boolean) : []);
+}
+
+async function getMysqlColumns(table) {
+  const out = await queryMysqlText(`SHOW COLUMNS FROM \`${table}\``);
+  return new Set(
+    out
+      ? out.split('\n').map((line) => line.split('\t')[0]?.trim()).filter(Boolean)
+      : []
+  );
+}
+
+async function streamTableAdaptive(mysqlTables, table, targetCols, batchSize = 500) {
+  if (!mysqlTables.has(table)) {
+    console.log(`⚠️  [${table}] no existe en ${MYSQL_DB}; se omite.`);
+    return;
+  }
+  const existing = await getMysqlColumns(table);
+  const selectExpr = targetCols.map((c) => {
+    if (typeof c === 'object') return existing.has(c.src) ? `\`${c.src}\`` : `${c.fallback ?? 'NULL'}`;
+    return existing.has(c) ? `\`${c}\`` : 'NULL';
+  });
+  const colNames = targetCols.map((c) => (typeof c === 'object' ? c.dst : c));
+  const placeholders = colNames.map(() => '?').join(',');
+  await streamMysqlToTurso(
+    table,
+    `SELECT ${selectExpr.join(', ')} FROM \`${table}\``,
+    `INSERT OR REPLACE INTO \`${table}\` (${colNames.join(',')}) VALUES (${placeholders})`,
+    colNames.length,
+    batchSize
+  );
+}
+
 async function main() {
   console.log(`=== MIGRACIÓN EN VIVO MySQL (${MYSQL_DB}) -> Turso (${TURSO_URL}) ===`);
   for (const ddl of DDL_STATEMENTS) {
     await client.execute(ddl);
   }
-  console.log('✅ Tablas base y PNF creadas/verificadas en Turso.');
+  // Asegurar columnas nuevas en tablas existentes (migraciones incrementales en Turso)
+  const extraUserAlters = USER_COLS.slice(1).map((c) => {
+    const isInt = !['idusuario', 'nombre', 'username', 'email', 'tlf', 'cel', 'direccion', 'ciudad', 'estado', 'municipio', 'parroquia', 'etnia', 'casaapto', 'punto_referencia', 'grupo_familiar', 'acargo_usted', 'fuente_ingresos', 'tipo_vivienda', 'tenencia_vivienda', 'enfermedad', 'discapacidad', 'titulos', 'institutos', 'potencialidades', 'user_type', 'password', 'api_key', 'genero', 'edo_civil', 'num_telf_opc', 'sede', 'pais_titulo', 'legalizado_titulo', 'foto_perfil', 'usuario', 'fecha_nac', 'turno', 'fecha_graduacion', 'tomo', 'folio', 'rusnies', 'mencion', 'origen_registro', 'fecha_ingreso', 'fecha_act'].includes(c);
+    const type = c === 'ira_historico' ? 'REAL' : isInt ? 'INTEGER DEFAULT 0' : 'TEXT';
+    return `ALTER TABLE users ADD COLUMN ${c} ${type}`;
+  });
+  for (const alt of [...extraUserAlters, 'ALTER TABLE secciones ADD COLUMN turno TEXT', 'ALTER TABLE secciones ADD COLUMN numero_seccion INTEGER', 'ALTER TABLE materias ADD COLUMN horas_teoricas INTEGER DEFAULT 0', 'ALTER TABLE materias ADD COLUMN horas_practicas INTEGER DEFAULT 0']) {
+    await client.execute(alt).catch(() => {});
+  }
+  console.log('✅ Tablas base, operativas y PNF creadas/actualizadas en Turso.');
 
-  await streamMysqlToTurso(
-    'carreras',
-    `SELECT id_carrera, nombre_carrera, cod_carrera, cod_pensum, letra_carrera, activa, duracion_semestres, titulo_otorga, otro_titulo, descripcion, tipo_formacion FROM carreras`,
-    `INSERT OR REPLACE INTO carreras VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    11
-  );
+  const mysqlTables = await getMysqlTables();
 
-  await streamMysqlToTurso(
-    'periodos_academicos',
-    `SELECT id_periodo, nombre_periodo, codigo_lapso, fecha_inicio, fecha_fin, activo FROM periodos_academicos`,
-    `INSERT OR REPLACE INTO periodos_academicos VALUES (?,?,?,?,?,?)`,
-    6
-  );
+  await streamTableAdaptive(mysqlTables, 'carreras', ['id_carrera', 'nombre_carrera', 'cod_carrera', 'cod_pensum', 'letra_carrera', 'activa', 'duracion_semestres', 'titulo_otorga', 'otro_titulo', 'descripcion', 'tipo_formacion']);
+  await streamTableAdaptive(mysqlTables, 'periodos_academicos', ['id_periodo', 'nombre_periodo', 'codigo_lapso', 'fecha_inicio', 'fecha_fin', 'activo', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'materias', ['id_materia', 'cod_materia', 'pnf_ptf', 'pensum_origen', 'nombre_materia', 'creditos', 'nota_minima_aprobatoria', 'activa', 'horas_teoricas', 'horas_practicas', 'trayecto', 'semestre_pnf', 'divicion_pnf', 'nota_pnf', 'cod_mat_libro_rector', 'cod_mat_ant', 'grado_pnf', 'es_electiva', 'pre1', 'pre2', 'pre3', 'pre4']);
+  await streamTableAdaptive(mysqlTables, 'secciones', ['id_seccion', 'codigo_seccion', 'id_carrera', 'turno', 'numero_seccion', 'id_trayecto', 'id_periodo', 'capacidad_maxima', 'estatus', 'status']);
+  await streamTableAdaptive(mysqlTables, 'users', USER_COLS, 400);
+  await streamTableAdaptive(mysqlTables, 'estudiante_seccion', ['id_usuario', 'id_seccion', 'fecha_inscripcion', 'estatus'], 800);
+  await streamTableAdaptive(mysqlTables, 'docente_seccion', ['id_docente_seccion', 'id_usuario', 'id_seccion', 'id_materia', 'fecha_asignacion', 'estatus'], 800);
+  await streamTableAdaptive(mysqlTables, 'docente_materia', ['id', 'id_usuario', 'id_materia', 'fecha_asignacion']);
+  await streamTableAdaptive(mysqlTables, 'estudiante_materias', ['id_inscripcion', 'id_usuario', 'id_materia', 'id_seccion', 'id_periodo', 'fecha_inscripcion', 'estatus', 'nota_final']);
+  await streamTableAdaptive(mysqlTables, 'notas_definitivas', ['id', 'id_usuario', 'id_materia', 'id_periodo', 'id_docente', 'trayecto_0', 'trayecto_1', 'trayecto_2', 'trayecto_3', 'trayecto_4', 'nota_final', 'nota_texto', 'tipo_evaluacion', 'tipo_examen', 'acumulador', 'codigo_seccion', 'electiva', 'carrera_letra', 'origen', 'fecha_registro', 'id_admin_aprobador', 'fecha_carga'], 1000);
+  await streamTableAdaptive(mysqlTables, 'notas_pendientes', ['id', 'id_usuario', 'id_materia', 'id_periodo', 'id_docente', 'trayecto_0', 'trayecto_1', 'trayecto_2', 'trayecto_3', 'trayecto_4', 'fecha_envio', 'estado', 'soporte', 'tipo_archivo', 'fecha_subida', 'estado_aprobacion_trimestre_1', 'estado_aprobacion_trimestre_2', 'estado_aprobacion_trimestre_3']);
+  await streamTableAdaptive(mysqlTables, 'notas_trimestres', ['id', 'id_usuario', 'id_materia', 'id_periodo', 'id_docente', 'trimestre_num', 'nota', 'estado', 'fecha_registro', 'id_admin_aprobador']);
+  await streamTableAdaptive(mysqlTables, 'historial_cambios_notas', ['id', 'id_nota', 'trayecto', 'nota_anterior', 'nota_nueva', 'justificacion', 'id_admin', 'fecha_cambio', 'id_nota_trimestre', 'id_usuario', 'id_materia', 'id_periodo', 'trimestre_1_anterior', 'trimestre_2_anterior', 'trimestre_3_anterior', 'trimestre_1_nuevo', 'trimestre_2_nuevo', 'trimestre_3_nuevo']);
+  await streamTableAdaptive(mysqlTables, 'carrera_materia', ['id_relacion', 'id_carrera', 'id_materia', 'semestre']);
+  await streamTableAdaptive(mysqlTables, 'mallas', ['id_malla', 'id_carrera', 'codigo_malla', 'anio', 'descripcion', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'malla_materia', ['id', 'id_malla', 'id_materia', 'semestre']);
+  await streamTableAdaptive(mysqlTables, 'prelaciones', ['id', 'id_carrera', 'id_materia', 'id_prerequisito', 'tipo', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'horarios', ['id_horario', 'id_docente_seccion', 'dia', 'hora_inicio', 'hora_fin', 'aula']);
+  await streamTableAdaptive(mysqlTables, 'aulas', ['id', 'nave', 'aula']);
+  await streamTableAdaptive(mysqlTables, 'codigos_secciones', ['id', 'id_carrera', 'codigo_inicio', 'codigo_fin', 'descripcion', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'titulos', ['id', 'nombre', 'descripcion']);
+  await streamTableAdaptive(mysqlTables, 'titulo_materia', ['id_relacion', 'id_titulo', 'id_materia', 'prioridad', 'fecha_creacion']);
+  await streamTableAdaptive(mysqlTables, 'graduados', ['id', 'id_usuario', 'id_carrera', 'fecha_graduacion', 'titulo_entregado', 'fecha_entrega_titulo', 'acta_entrega', 'observaciones', 'estado', 'id_admin_graduacion', 'id_admin_entrega_titulo', 'fecha_registro', 'fecha_actualizacion']);
+  await streamTableAdaptive(mysqlTables, 'pagos', ['id', 'estudiante_id', 'tipo_pago', 'otro_concepto', 'monto', 'fecha_transaccion', 'metodo_pago', 'banco_origen', 'banco_destino_id', 'referencia', 'comprobante', 'status_pago', 'motivo_rechazo', 'fecha_pago', 'observaciones', 'registrado_por']);
+  await streamTableAdaptive(mysqlTables, 'tipo_pago', ['id', 'tipopago', 'precio', 'status']);
+  await streamTableAdaptive(mysqlTables, 'bancos', ['id', 'nombre_banco', 'codigo_banco', 'tipo_cuenta', 'numero_cuenta', 'titular', 'rif_cedula', 'telefono_pago_movil', 'status', 'status_transferencia', 'status_pago_movil', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'metodos_pago', ['id', 'nombre', 'codigo', 'icono', 'descripcion', 'requiere_banco', 'requiere_comprobante', 'status', 'created_at']);
+  await streamTableAdaptive(mysqlTables, 'tipos_horario', ['id', 'nombre', 'horas_academicas', 'horas_atendiendo']);
+  await streamTableAdaptive(mysqlTables, 'tipo_horario_personal', ['id', 'id_usuario', 'id_tipo_horario']);
+  await streamTableAdaptive(mysqlTables, 'secretaria_config', ['clave', 'valor']);
+  await streamTableAdaptive(mysqlTables, 'secretaria_cupos', ['id', 'id_periodo', 'carrera_id', 'turno', 'cupos_totales', 'numero_secciones', 'updated_at']);
+  await streamTableAdaptive(mysqlTables, 'secretaria_configuracion_carga', ['id', 'id_periodo', 'trimestre_num', 'fecha_inicio', 'fecha_fin', 'activo', 'created_at', 'updated_at']);
+  await streamTableAdaptive(mysqlTables, 'preinscripcion', ['id', 'idusuario', 'nombre', 'username', 'email', 'tlf', 'cel', 'direccion', 'ciudad', 'estado', 'municipio', 'parroquia', 'comuna', 'etnia', 'casaapto', 'punto_referencia', 'grupo_familiar', 'acargo_usted', 'fuente_ingresos', 'tipo_vivienda', 'tenencia_vivienda', 'enfermedad', 'discapacidad', 'titulos', 'institutos', 'pais_titulo', 'legalizado_titulo', 'turno', 'sede', 'potencialidades', 'carrera', 'genero', 'edo_civil', 'fecha_nac', 'embarazada', 'num_telf_opc', 'fecha_ingreso', 'fecha_act', 'status', 'user_type', 'foto_perfil', 'aprobado_por', 'fecha_aprobado', 'rechazado_por', 'fecha_rechazo', 'motivo_rechazo', 'created_at', 'updated_at']);
+  await streamTableAdaptive(mysqlTables, 'solicitudes_academicas', ['id', 'estudiante_id', 'tipo_solicitud', 'accion', 'id_periodo', 'id_carrera', 'motivo', 'materias_data', 'seccion_origen_id', 'seccion_destino_id', 'status', 'fecha_solicitud', 'procesado_por', 'fecha_procesado', 'motivo_rechazo', 'observacion_admin']);
+  await streamTableAdaptive(mysqlTables, 'mensajeria', ['id', 'id_usuario_remitente', 'id_usuario_destinatario', 'titulo', 'mensaje', 'fecha_envio', 'leido', 'archivado_remitente', 'archivado_destinatario', 'eliminado_remitente', 'eliminado_destinatario']);
+  await streamTableAdaptive(mysqlTables, 'auditoria', ['id', 'usuario_id', 'accion', 'tabla_afectada', 'registro_id', 'fecha_hora', 'valores_antiguos', 'valores_nuevos', 'ip_origen', 'user_agent', 'modulo_sistema', 'descripcion']);
+  await streamTableAdaptive(mysqlTables, 'visitas', ['id', 'id_usuario', 'ip', 'fecha_visita', 'web']);
+  await streamTableAdaptive(mysqlTables, 'password_resets', ['id', 'user_id', 'email', 'token', 'expira', 'usado', 'creado_en']);
+  await streamTableAdaptive(mysqlTables, 'docente_amonestaciones', ['id', 'id_docente', 'id_seccion', 'id_materia', 'id_periodo', 'trimestre_num', 'fecha_limite', 'estado', 'fecha_alerta', 'habilitado_hasta', 'habilitado_por', 'amonestacion_generada', 'fecha_amonestacion', 'observaciones', 'updated_at']);
+  await streamTableAdaptive(mysqlTables, 'prosecuciones', ['id', 'id_usuario', 'idusuario', 'carrera_origen', 'carrera_destino', 'titulo_obtenido', 'titulo_solicitado', 'turno', 'sede', 'telefono_contacto', 'email_contacto', 'direccion_actual', 'observaciones', 'estatus', 'fecha_solicitud']);
+  await streamTableAdaptive(mysqlTables, 'status', ['id', 'status']);
+  await streamTableAdaptive(mysqlTables, 'estado_civil', ['id', 'estado_civil']);
+  await streamTableAdaptive(mysqlTables, 'tenencia_vivienda', ['id', 'tenencia']);
+  await streamTableAdaptive(mysqlTables, 'tipo_cedula', ['id', 'tipo']);
+  await streamTableAdaptive(mysqlTables, 'tipo_vivienda', ['id', 'vivienda']);
+  await streamTableAdaptive(mysqlTables, 'ingresos', ['id', 'ingreso']);
+  await streamTableAdaptive(mysqlTables, 'genero', ['id', 'genero']);
+  await streamTableAdaptive(mysqlTables, 'tipo_formacion', ['id', 'tipo']);
+  await streamTableAdaptive(mysqlTables, 'estados', ['id_estado', 'estado', { src: 'iso_3166-2', dst: 'iso', fallback: "''" }]);
+  await streamTableAdaptive(mysqlTables, 'municipios', ['id_municipio', 'id_estado', 'municipio']);
+  await streamTableAdaptive(mysqlTables, 'parroquias', ['id_parroquia', 'id_municipio', 'parroquia']);
+  await streamTableAdaptive(mysqlTables, 'ciudades', ['id_ciudad', 'id_estado', 'ciudad', 'capital']);
 
-  await streamMysqlToTurso(
-    'materias',
-    `SELECT id_materia, cod_materia, pnf_ptf, pensum_origen, nombre_materia, creditos, nota_minima_aprobatoria, activa, trayecto, semestre_pnf, divicion_pnf, nota_pnf, cod_mat_libro_rector, cod_mat_ant, grado_pnf, es_electiva, pre1, pre2, pre3, pre4 FROM materias`,
-    `INSERT OR REPLACE INTO materias VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    20
-  );
-
-  await streamMysqlToTurso(
-    'secciones',
-    `SELECT id_seccion, codigo_seccion, id_carrera, id_trayecto, id_periodo, capacidad_maxima, estatus, status FROM secciones`,
-    `INSERT OR REPLACE INTO secciones VALUES (?,?,?,?,?,?,?,?)`,
-    8
-  );
-
-  await streamMysqlToTurso(
-    'users',
-    `SELECT id, idusuario, nombre, username, email, tlf, cel, direccion, status, user_type, password, carrera, genero, foto_perfil, estudiante, docente, admin, super_user, grado, constancias, secciones, auditoria, fecha_nac, turno, fecha_graduacion, tomo, folio, rusnies, ira_historico, mencion, origen_registro, fecha_ingreso FROM users`,
-    `INSERT OR REPLACE INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    32
-  );
-
-  await streamMysqlToTurso(
-    'notas_definitivas',
-    `SELECT id, id_usuario, id_materia, id_periodo, id_docente, trayecto_0, trayecto_1, trayecto_2, trayecto_3, trayecto_4, nota_final, nota_texto, tipo_evaluacion, tipo_examen, acumulador, codigo_seccion, electiva, carrera_letra, origen, fecha_registro, id_admin_aprobador FROM notas_definitivas`,
-    `INSERT OR REPLACE INTO notas_definitivas VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    21,
-    1000
-  );
-
-  // Tablas de catálogo PNF
-  await streamMysqlToTurso('pnf_pensum', 'SELECT id, pensum, descripcion, descripcion2 FROM pnf_pensum', 'INSERT OR REPLACE INTO pnf_pensum VALUES (?,?,?,?)', 4);
-  await streamMysqlToTurso('pnf_directivos', 'SELECT id, nombre, cedula, cargo, lugar, resolucion, gaceta, numero FROM pnf_directivos', 'INSERT OR REPLACE INTO pnf_directivos VALUES (?,?,?,?,?,?,?,?)', 8);
-  await streamMysqlToTurso('pnf_seccion', 'SELECT id, seccion, descripcion FROM pnf_seccion', 'INSERT OR REPLACE INTO pnf_seccion VALUES (?,?,?)', 3);
-  await streamMysqlToTurso('pnf_lapso', 'SELECT id, lapso, descrip, carrera FROM pnf_lapso', 'INSERT OR REPLACE INTO pnf_lapso VALUES (?,?,?,?)', 4);
-  await streamMysqlToTurso('pnf_tipos_lapso', 'SELECT id, tiplap, descripcion FROM pnf_tipos_lapso', 'INSERT OR REPLACE INTO pnf_tipos_lapso VALUES (?,?,?)', 3);
-  await streamMysqlToTurso('pnf_electivas', 'SELECT id, cod_ele, descrip2, pensum FROM pnf_electivas', 'INSERT OR REPLACE INTO pnf_electivas VALUES (?,?,?,?)', 4);
-  await streamMysqlToTurso('pnf_lismat_mod_cxc', 'SELECT id, pensum, cod_mat, descrip2, creditos, aprobatori, semestre, trayecto, divicion, nota, cod_mat_libro_rector, cod_mat_ant, grado, electiva, pre1, pre2, pre3, pre4 FROM pnf_lismat_mod_cxc', 'INSERT OR REPLACE INTO pnf_lismat_mod_cxc VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', 18);
-  await streamMysqlToTurso('pnf_cambio_carrera', 'SELECT id, cedula, nombre, sexo, fechanac, edad, tipingreso, ingreso, turno, fecha, hora, carrera_anterior, carrera_destino, usuario FROM pnf_cambio_carrera', 'INSERT OR REPLACE INTO pnf_cambio_carrera VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', 14);
-  await streamMysqlToTurso('estudiante_carreras', 'SELECT id, id_usuario, id_carrera, estado, es_principal, fecha_ingreso, fecha_egreso, observaciones FROM estudiante_carreras', 'INSERT OR REPLACE INTO estudiante_carreras VALUES (?,?,?,?,?,?,?,?)', 8);
+  // Tablas de catálogo PNF y Multi-Carrera
+  await streamTableAdaptive(mysqlTables, 'pnf_pensum', ['id', 'pensum', 'descripcion', 'descripcion2']);
+  await streamTableAdaptive(mysqlTables, 'pnf_directivos', ['id', 'nombre', 'cedula', 'cargo', 'lugar', 'resolucion', 'gaceta', 'numero']);
+  await streamTableAdaptive(mysqlTables, 'pnf_seccion', ['id', 'seccion', 'descripcion']);
+  await streamTableAdaptive(mysqlTables, 'pnf_lapso', ['id', 'lapso', 'descrip', 'carrera']);
+  await streamTableAdaptive(mysqlTables, 'pnf_tipos_lapso', ['id', 'tiplap', 'descripcion']);
+  await streamTableAdaptive(mysqlTables, 'pnf_electivas', ['id', 'cod_ele', 'descrip2', 'pensum']);
+  await streamTableAdaptive(mysqlTables, 'pnf_lismat_mod_cxc', ['id', 'pensum', 'cod_mat', 'descrip2', 'creditos', 'aprobatori', 'semestre', 'trayecto', 'divicion', 'nota', 'cod_mat_libro_rector', 'cod_mat_ant', 'grado', 'electiva', 'pre1', 'pre2', 'pre3', 'pre4']);
+  await streamTableAdaptive(mysqlTables, 'pnf_cambio_carrera', ['id', 'cedula', 'nombre', 'sexo', 'fechanac', 'edad', 'tipingreso', 'ingreso', 'turno', 'fecha', 'hora', 'carrera_anterior', 'carrera_destino', 'usuario']);
+  await streamTableAdaptive(mysqlTables, 'estudiante_carreras', ['id', 'id_usuario', 'id_carrera', 'estado', 'es_principal', 'fecha_ingreso', 'fecha_egreso', 'observaciones']);
 
   for (const stmt of VIEW_AND_INDEX_STATEMENTS) {
     await client.execute(stmt);

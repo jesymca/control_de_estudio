@@ -21,6 +21,16 @@ export const users = sqliteTable('users', {
   etnia: text('etnia').default('Ninguna'),
   casaapto: text('casaapto'),
   punto_referencia: text('punto_referencia'),
+  grupo_familiar: text('grupo_familiar'),
+  acargo_usted: text('acargo_usted'),
+  fuente_ingresos: text('fuente_ingresos'),
+  tipo_vivienda: text('tipo_vivienda'),
+  tenencia_vivienda: text('tenencia_vivienda'),
+  enfermedad: text('enfermedad'),
+  discapacidad: text('discapacidad'),
+  titulos: text('titulos'),
+  institutos: text('institutos'),
+  potencialidades: text('potencialidades'),
   status: integer('status').default(1),
   user_type: text('user_type').default('user'),
   password: text('password'), // Hash bcrypt ($2y$)
@@ -28,9 +38,15 @@ export const users = sqliteTable('users', {
   carrera: integer('carrera'),
   carrera_di: integer('carrera_di'),
   genero: text('genero'),
+  embarazada: integer('embarazada').default(0),
+  edo_civil: text('edo_civil'),
+  num_telf_opc: text('num_telf_opc'),
+  sede: text('sede'),
+  pais_titulo: text('pais_titulo'),
+  legalizado_titulo: text('legalizado_titulo'),
   foto_perfil: text('foto_perfil'),
 
-  // Flags de permisos
+  // Flags de roles y permisos (50 permisos)
   usuario: text('usuario'),
   estudiante: integer('estudiante').default(0),
   docente: integer('docente').default(0),
@@ -44,14 +60,44 @@ export const users = sqliteTable('users', {
   agregar_estudiante: integer('agregar_estudiante').default(0),
   agregar_docente: integer('agregar_docente').default(0),
   editar_docente: integer('editar_docente').default(0),
-  secciones: integer('secciones').default(0),
+  agregar_carrera: integer('agregar_carrera').default(0),
+  agregar_materia: integer('agregar_materia').default(0),
+  editar_materia: integer('editar_materia').default(0),
+  pagos: integer('pagos').default(0),
   auditoria: integer('auditoria').default(0),
+  secciones: integer('secciones').default(0),
+  rela_materia_carrera: integer('rela_materia_carrera').default(0),
+  periodos_academicos: integer('periodos_academicos').default(0),
+  asig_secciones: integer('asig_secciones').default(0),
+  asig_cursos: integer('asig_cursos').default(0),
+  horarios: integer('horarios').default(0),
+  gestion_director_carrera: integer('gestion_director_carrera').default(0),
+  notas_cargadas: integer('notas_cargadas').default(0),
+  consultar_notas: integer('consultar_notas').default(0),
+  consultar_notas_pasadas: integer('consultar_notas_pasadas').default(0),
+  tipos_pago: integer('tipos_pago').default(0),
+  tipos_horario: integer('tipos_horario').default(0),
+  horario_personal: integer('horario_personal').default(0),
+  respaldo_bd: integer('respaldo_bd').default(0),
+  gestionar_carrera: integer('gestionar_carrera').default(0),
+  gestion_periodo_academico: integer('gestion_periodo_academico').default(0),
+  gestion_asig_cursos: integer('gestion_asig_cursos').default(0),
+  gestion_horario: integer('gestion_horario').default(0),
+  titulos_re_materia: integer('titulos_re_materia').default(0),
   grado: integer('grado').default(0),
   gestion_grado: integer('gestion_grado').default(0),
   vocero: integer('vocero').default(0),
   visita: integer('visita').default(0),
   constancias: integer('constancias').default(0),
   preinscripciones: integer('preinscripciones').default(0),
+  inscripcion_materias: integer('inscripcion_materias').default(0),
+  aprobar_secciones: integer('aprobar_secciones').default(0),
+  aulas: integer('aulas').default(0),
+  actas_calificacion: integer('actas_calificacion').default(0),
+  secretaria: integer('secretaria').default(0),
+  ver_estudiantes: integer('ver_estudiantes').default(0),
+  ver_docentes: integer('ver_docentes').default(0),
+  mensajeria: integer('mensajeria').default(0),
 
   fecha_nac: text('fecha_nac'),
   turno: text('turno'),
@@ -345,4 +391,377 @@ export const estudianteCarreras = sqliteTable('estudiante_carreras', {
   fecha_ingreso: text('fecha_ingreso'),
   fecha_egreso: text('fecha_egreso'),
   observaciones: text('observaciones'),
+});
+
+/**
+ * Tablas operativas adicionales (paridad completa con uptpc.sql)
+ */
+export const carreraMateria = sqliteTable('carrera_materia', {
+  id_relacion: integer('id_relacion').primaryKey({ autoIncrement: true }),
+  id_carrera: integer('id_carrera').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  semestre: integer('semestre').notNull(),
+});
+
+export const mallas = sqliteTable('mallas', {
+  id_malla: integer('id_malla').primaryKey({ autoIncrement: true }),
+  id_carrera: integer('id_carrera').notNull(),
+  codigo_malla: text('codigo_malla').notNull(),
+  anio: integer('anio').notNull(),
+  descripcion: text('descripcion'),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const mallaMateria = sqliteTable('malla_materia', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_malla: integer('id_malla').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  semestre: integer('semestre').notNull(),
+});
+
+export const prelaciones = sqliteTable('prelaciones', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_carrera: integer('id_carrera').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  id_prerequisito: integer('id_prerequisito').notNull(),
+  tipo: text('tipo'),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const horarios = sqliteTable('horarios', {
+  id_horario: integer('id_horario').primaryKey({ autoIncrement: true }),
+  id_docente_seccion: integer('id_docente_seccion').notNull(),
+  dia: integer('dia').notNull(),
+  hora_inicio: text('hora_inicio').notNull(),
+  hora_fin: text('hora_fin').notNull(),
+  aula: text('aula'),
+});
+
+export const aulas = sqliteTable('aulas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nave: text('nave').notNull(),
+  aula: text('aula').notNull(),
+});
+
+export const codigosSecciones = sqliteTable('codigos_secciones', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_carrera: integer('id_carrera').notNull(),
+  codigo_inicio: integer('codigo_inicio').notNull(),
+  codigo_fin: integer('codigo_fin').notNull(),
+  descripcion: text('descripcion'),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const titulos = sqliteTable('titulos', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull(),
+  descripcion: text('descripcion'),
+});
+
+export const tituloMateria = sqliteTable('titulo_materia', {
+  id_relacion: integer('id_relacion').primaryKey({ autoIncrement: true }),
+  id_titulo: integer('id_titulo').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  prioridad: integer('prioridad').default(1),
+  fecha_creacion: text('fecha_creacion').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const graduados = sqliteTable('graduados', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  id_carrera: integer('id_carrera'),
+  fecha_graduacion: text('fecha_graduacion'),
+  titulo_entregado: integer('titulo_entregado').default(0),
+  fecha_entrega_titulo: text('fecha_entrega_titulo'),
+  acta_entrega: text('acta_entrega'),
+  observaciones: text('observaciones'),
+  estado: text('estado').default('cumple_requisitos'),
+  id_admin_graduacion: integer('id_admin_graduacion'),
+  id_admin_entrega_titulo: integer('id_admin_entrega_titulo'),
+  fecha_registro: text('fecha_registro').default(sql`CURRENT_TIMESTAMP`),
+  fecha_actualizacion: text('fecha_actualizacion'),
+});
+
+export const tipoPago = sqliteTable('tipo_pago', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tipopago: text('tipopago').notNull(),
+  precio: real('precio').notNull().default(0),
+  status: integer('status').notNull().default(1),
+});
+
+export const tiposHorario = sqliteTable('tipos_horario', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull(),
+  horas_academicas: integer('horas_academicas').default(0),
+  horas_atendiendo: integer('horas_atendiendo').default(0),
+});
+
+export const tipoHorarioPersonal = sqliteTable('tipo_horario_personal', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  id_tipo_horario: integer('id_tipo_horario').notNull(),
+});
+
+export const secretariaConfig = sqliteTable('secretaria_config', {
+  clave: text('clave').primaryKey(),
+  valor: text('valor'),
+});
+
+export const secretariaCupos = sqliteTable('secretaria_cupos', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_periodo: integer('id_periodo').default(0),
+  carrera_id: integer('carrera_id').notNull(),
+  turno: text('turno').notNull(),
+  cupos_totales: integer('cupos_totales').notNull().default(0),
+  numero_secciones: integer('numero_secciones').notNull().default(1),
+  updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const secretariaConfiguracionCarga = sqliteTable('secretaria_configuracion_carga', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_periodo: integer('id_periodo').default(0),
+  trimestre_num: integer('trimestre_num').notNull(),
+  fecha_inicio: text('fecha_inicio').notNull(),
+  fecha_fin: text('fecha_fin').notNull(),
+  activo: integer('activo').default(1),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at'),
+});
+
+export const preinscripcion = sqliteTable('preinscripcion', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  idusuario: text('idusuario').notNull(),
+  nombre: text('nombre').notNull(),
+  username: text('username').notNull(),
+  email: text('email'),
+  tlf: text('tlf'),
+  cel: text('cel'),
+  direccion: text('direccion'),
+  ciudad: text('ciudad'),
+  estado: text('estado'),
+  municipio: text('municipio'),
+  parroquia: text('parroquia'),
+  comuna: text('comuna'),
+  etnia: text('etnia'),
+  casaapto: text('casaapto'),
+  punto_referencia: text('punto_referencia'),
+  grupo_familiar: integer('grupo_familiar').default(0),
+  acargo_usted: integer('acargo_usted').default(0),
+  fuente_ingresos: text('fuente_ingresos'),
+  tipo_vivienda: text('tipo_vivienda'),
+  tenencia_vivienda: text('tenencia_vivienda'),
+  enfermedad: text('enfermedad'),
+  discapacidad: text('discapacidad'),
+  titulos: text('titulos'),
+  institutos: text('institutos'),
+  pais_titulo: text('pais_titulo'),
+  legalizado_titulo: text('legalizado_titulo'),
+  turno: text('turno'),
+  sede: text('sede'),
+  potencialidades: text('potencialidades'),
+  carrera: integer('carrera'),
+  genero: text('genero'),
+  edo_civil: text('edo_civil'),
+  fecha_nac: text('fecha_nac'),
+  embarazada: text('embarazada'),
+  num_telf_opc: text('num_telf_opc'),
+  fecha_ingreso: text('fecha_ingreso'),
+  fecha_act: text('fecha_act'),
+  status: text('status').default('Pendiente'),
+  user_type: text('user_type').default('preinscrito'),
+  foto_perfil: text('foto_perfil'),
+  aprobado_por: integer('aprobado_por'),
+  fecha_aprobado: text('fecha_aprobado'),
+  rechazado_por: integer('rechazado_por'),
+  fecha_rechazo: text('fecha_rechazo'),
+  motivo_rechazo: text('motivo_rechazo'),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at'),
+});
+
+export const solicitudesAcademicas = sqliteTable('solicitudes_academicas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  estudiante_id: integer('estudiante_id').notNull(),
+  tipo_solicitud: text('tipo_solicitud').notNull(),
+  accion: text('accion'),
+  id_periodo: integer('id_periodo').notNull(),
+  id_carrera: integer('id_carrera').notNull(),
+  motivo: text('motivo').notNull(),
+  materias_data: text('materias_data'),
+  seccion_origen_id: integer('seccion_origen_id'),
+  seccion_destino_id: integer('seccion_destino_id'),
+  status: text('status').default('pendiente'),
+  fecha_solicitud: text('fecha_solicitud').default(sql`CURRENT_TIMESTAMP`),
+  procesado_por: integer('procesado_por'),
+  fecha_procesado: text('fecha_procesado'),
+  motivo_rechazo: text('motivo_rechazo'),
+  observacion_admin: text('observacion_admin'),
+});
+
+export const mensajeria = sqliteTable('mensajeria', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario_remitente: integer('id_usuario_remitente').notNull(),
+  id_usuario_destinatario: integer('id_usuario_destinatario').notNull(),
+  titulo: text('titulo').notNull(),
+  mensaje: text('mensaje').notNull(),
+  fecha_envio: text('fecha_envio').default(sql`CURRENT_TIMESTAMP`),
+  leido: integer('leido').default(0),
+  archivado_remitente: integer('archivado_remitente').default(0),
+  archivado_destinatario: integer('archivado_destinatario').default(0),
+  eliminado_remitente: integer('eliminado_remitente').default(0),
+  eliminado_destinatario: integer('eliminado_destinatario').default(0),
+});
+
+export const visitas = sqliteTable('visitas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  ip: text('ip').notNull(),
+  fecha_visita: text('fecha_visita').default(sql`CURRENT_TIMESTAMP`),
+  web: text('web').notNull(),
+});
+
+export const notasPendientes = sqliteTable('notas_pendientes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario'),
+  id_materia: integer('id_materia'),
+  id_periodo: integer('id_periodo'),
+  id_docente: integer('id_docente'),
+  trayecto_0: integer('trayecto_0'),
+  trayecto_1: integer('trayecto_1'),
+  trayecto_2: integer('trayecto_2'),
+  trayecto_3: integer('trayecto_3'),
+  trayecto_4: integer('trayecto_4'),
+  fecha_envio: text('fecha_envio'),
+  estado: text('estado').default('en revision'),
+  soporte: text('soporte'),
+  tipo_archivo: text('tipo_archivo'),
+  fecha_subida: text('fecha_subida'),
+  estado_aprobacion_trimestre_1: text('estado_aprobacion_trimestre_1').default('pendiente'),
+  estado_aprobacion_trimestre_2: text('estado_aprobacion_trimestre_2').default('pendiente'),
+  estado_aprobacion_trimestre_3: text('estado_aprobacion_trimestre_3').default('pendiente'),
+});
+
+export const notasTrimestres = sqliteTable('notas_trimestres', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  id_periodo: integer('id_periodo').notNull(),
+  id_docente: integer('id_docente'),
+  trimestre_num: integer('trimestre_num').notNull(),
+  nota: real('nota'),
+  estado: text('estado').default('pendiente'),
+  fecha_registro: text('fecha_registro').default(sql`CURRENT_TIMESTAMP`),
+  id_admin_aprobador: integer('id_admin_aprobador'),
+});
+
+export const historialCambiosNotas = sqliteTable('historial_cambios_notas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_nota: integer('id_nota'),
+  trayecto: integer('trayecto'),
+  nota_anterior: real('nota_anterior'),
+  nota_nueva: real('nota_nueva'),
+  justificacion: text('justificacion').notNull(),
+  id_admin: integer('id_admin').notNull(),
+  fecha_cambio: text('fecha_cambio').default(sql`CURRENT_TIMESTAMP`),
+  id_nota_trimestre: integer('id_nota_trimestre'),
+  id_usuario: integer('id_usuario'),
+  id_materia: integer('id_materia'),
+  id_periodo: integer('id_periodo'),
+  trimestre_1_anterior: real('trimestre_1_anterior'),
+  trimestre_2_anterior: real('trimestre_2_anterior'),
+  trimestre_3_anterior: real('trimestre_3_anterior'),
+  trimestre_1_nuevo: real('trimestre_1_nuevo'),
+  trimestre_2_nuevo: real('trimestre_2_nuevo'),
+  trimestre_3_nuevo: real('trimestre_3_nuevo'),
+});
+
+export const docenteAmonestaciones = sqliteTable('docente_amonestaciones', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_docente: integer('id_docente').notNull(),
+  id_seccion: integer('id_seccion').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  id_periodo: integer('id_periodo').notNull(),
+  trimestre_num: integer('trimestre_num').notNull(),
+  fecha_limite: text('fecha_limite'),
+  estado: text('estado').default('pendiente_presentacion'),
+  fecha_alerta: text('fecha_alerta').default(sql`CURRENT_TIMESTAMP`),
+  habilitado_hasta: text('habilitado_hasta'),
+  habilitado_por: integer('habilitado_por'),
+  amonestacion_generada: integer('amonestacion_generada').default(0),
+  fecha_amonestacion: text('fecha_amonestacion'),
+  observaciones: text('observaciones'),
+  updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const prosecuciones = sqliteTable('prosecuciones', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  idusuario: text('idusuario'),
+  carrera_origen: integer('carrera_origen'),
+  carrera_destino: integer('carrera_destino'),
+  titulo_obtenido: text('titulo_obtenido'),
+  titulo_solicitado: text('titulo_solicitado'),
+  turno: text('turno'),
+  sede: text('sede'),
+  telefono_contacto: text('telefono_contacto'),
+  email_contacto: text('email_contacto'),
+  direccion_actual: text('direccion_actual'),
+  observaciones: text('observaciones'),
+  estatus: text('estatus').default('pendiente'),
+  fecha_solicitud: text('fecha_solicitud').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const passwordResets = sqliteTable('password_resets', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  user_id: integer('user_id').notNull(),
+  email: text('email').notNull(),
+  token: text('token').notNull(),
+  expira: text('expira').notNull(),
+  usado: integer('usado').default(0),
+  creado_en: text('creado_en').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const bancos = sqliteTable('bancos', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre_banco: text('nombre_banco').notNull(),
+  codigo_banco: text('codigo_banco'),
+  tipo_cuenta: text('tipo_cuenta'),
+  numero_cuenta: text('numero_cuenta'),
+  titular: text('titular'),
+  rif_cedula: text('rif_cedula'),
+  telefono_pago_movil: text('telefono_pago_movil'),
+  status: integer('status').notNull().default(1),
+  status_transferencia: integer('status_transferencia').default(1),
+  status_pago_movil: integer('status_pago_movil').default(1),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const metodosPago = sqliteTable('metodos_pago', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nombre: text('nombre').notNull(),
+  codigo: text('codigo').notNull(),
+  icono: text('icono'),
+  descripcion: text('descripcion'),
+  requiere_banco: integer('requiere_banco').default(1),
+  requiere_comprobante: integer('requiere_comprobante').default(1),
+  status: integer('status').default(1),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const docenteMateria = sqliteTable('docente_materia', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  fecha_asignacion: text('fecha_asignacion').notNull(),
+});
+
+export const estudianteMaterias = sqliteTable('estudiante_materias', {
+  id_inscripcion: integer('id_inscripcion').primaryKey({ autoIncrement: true }),
+  id_usuario: integer('id_usuario').notNull(),
+  id_materia: integer('id_materia').notNull(),
+  id_seccion: integer('id_seccion'),
+  id_periodo: integer('id_periodo').notNull(),
+  fecha_inscripcion: text('fecha_inscripcion'),
+  estatus: text('estatus').default('activo'),
+  nota_final: real('nota_final'),
 });

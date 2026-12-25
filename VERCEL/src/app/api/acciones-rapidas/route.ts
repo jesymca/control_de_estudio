@@ -206,9 +206,9 @@ export async function POST(req: NextRequest) {
       const resDep = await depurarEstudiantesInactivos(nPer, false);
       const listaP = resDep.periodos.map((p) => p.nombre_periodo).join(', ');
       return NextResponse.json({
+        ...resDep,
         ok: true,
         message: `Depuración completada (${listaP}). Desactivados: ${resDep.desactivados}. Permanecen activos: ${resDep.con_actividad}.`,
-        ...resDep,
       });
     }
 

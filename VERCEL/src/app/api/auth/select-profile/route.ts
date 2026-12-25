@@ -13,12 +13,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: 'Perfil no especificado' }, { status: 400 });
     }
 
-    const validProfiles = ['admin', 'super_user', 'docente', 'estudiante', 'director_de_carrera'];
-    if (!validProfiles.includes(profile)) {
-      return NextResponse.json({ ok: false, error: 'Perfil inválido' }, { status: 400 });
+    const allowed: Record<string, boolean> = {
+      admin: Boolean(session.roles?.isAdmin),
+      super_user: Boolean(session.roles?.isSuperUser),
+      docente: Boolean(session.roles?.isDocente),
+      estudiante: Boolean(session.roles?.isEstudiante),
+      director_de_carrera: Boolean(session.roles?.isDirector),
+    };
+
+    if (!allowed[profile]) {
+      return NextResponse.json({ ok: false, error: 'No tienes permiso para activar este perfil.' }, { status: 403 });
     }
 
-    // Actualizar activeRole en la sesión
     const updatedUser = {
       ...session,
       activeRole: profile,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { client } from '@/db';
 import { verifyPassword, createSessionToken, AuthUser } from '@/lib/auth';
+import { getIpFromRequest, normalizeCedula, PERMISOS_COLS, registrarAuditoria, registrarVisita } from '@/lib/turso-helpers';
 
 export async function POST(request: Request) {
   try {
@@ -8,50 +9,79 @@ export async function POST(request: Request) {
 
     if (!identifier || !password) {
       return NextResponse.json(
-        { ok: false, error: 'Por favor ingrese su usuario o correo y su contraseña.' },
+        { ok: false, error: 'Por favor ingrese su usuario, cédula o correo y su contraseña.' },
         { status: 400 }
       );
     }
 
     const cleanId = String(identifier).trim();
+    const norm = normalizeCedula(cleanId);
 
-    // Buscar por username (ej: V-12345678) o por email o idusuario
-    const rs = await client.execute({
-      sql: `SELECT * FROM \`users\` WHERE (username = ? OR email = ? OR idusuario = ?) LIMIT 1;`,
-      args: [cleanId, cleanId, cleanId],
-    });
+    let sql = `SELECT * FROM \`users\` WHERE (username = ? OR email = ? OR idusuario = ?) LIMIT 1;`;
+    let args: any[] = [cleanId, cleanId, cleanId];
+
+    if (norm.valid && norm.variants.length > 0) {
+      const ph = norm.variants.map(() => '?').join(',');
+      sql = `SELECT * FROM \`users\` WHERE (email = ? OR username IN (${ph}) OR idusuario IN (${ph})) LIMIT 1;`;
+      args = [cleanId, ...norm.variants, ...norm.variants];
+    }
+
+    const rs = await client.execute({ sql, args });
+    const ip = getIpFromRequest(request);
+    const ua = request.headers.get('user-agent') || '';
 
     if (rs.rows.length === 0) {
+      await registrarAuditoria({
+        usuario_id: 0,
+        accion: 'LOGIN_FAILED',
+        tabla_afectada: 'users',
+        modulo_sistema: 'Autenticación',
+        descripcion: `Usuario no encontrado: ${cleanId}`,
+        ip_origen: ip,
+        user_agent: ua,
+      });
       return NextResponse.json(
         { ok: false, error: 'Usuario o contraseña incorrectos.' },
         { status: 401 }
       );
     }
 
-    const row = rs.rows[0];
-    const passwordMatch = await verifyPassword(password, String(row.password || ''));
+    const row: any = rs.rows[0];
+    const passwordMatch = await verifyPassword(String(password), String(row.password || ''));
 
     if (!passwordMatch) {
+      await registrarAuditoria({
+        usuario_id: Number(row.id),
+        accion: 'LOGIN_FAILED',
+        tabla_afectada: 'users',
+        registro_id: Number(row.id),
+        modulo_sistema: 'Autenticación',
+        descripcion: `Contraseña incorrecta para ${cleanId}`,
+        ip_origen: ip,
+        user_agent: ua,
+      });
       return NextResponse.json(
         { ok: false, error: 'Usuario o contraseña incorrectos.' },
         { status: 401 }
       );
     }
 
-    // Calcular perfiles disponibles exactamente igual que getAvailableProfiles() en PHP
+    // Perfiles disponibles (exacto a getAvailableProfiles en PHP)
     const availableProfiles: string[] = [];
-    if (Number(row.admin) === 1) availableProfiles.push('admin');
+    if (Number(row.admin) === 1 || row.user_type === 'admin') availableProfiles.push('admin');
     if (Number(row.super_user) === 1) availableProfiles.push('super_user');
-    if (Number(row.docente) === 1) availableProfiles.push('docente');
-    if (Number(row.estudiante) === 1) availableProfiles.push('estudiante');
-    if (Number(row.usuario) === 1 || Boolean(row.carrera_di && Number(row.carrera_di) > 0)) {
+    if (Number(row.docente) === 1 || row.user_type === 'docente') availableProfiles.push('docente');
+    if (Number(row.estudiante) === 1 || row.user_type === 'estudiante') availableProfiles.push('estudiante');
+    if (
+      Number(row.usuario) === 1 ||
+      Boolean(row.carrera_di && Number(row.carrera_di) > 0) ||
+      row.user_type === 'director_de_carrera'
+    ) {
       availableProfiles.push('director_de_carrera');
     }
 
-    // Por defecto si no tiene ningún flag, usar user_type
     if (availableProfiles.length === 0) {
-      const type = String(row.user_type || 'estudiante');
-      availableProfiles.push(type);
+      availableProfiles.push(String(row.user_type || 'estudiante'));
     }
 
     const isAdmin = availableProfiles.includes('admin') || availableProfiles.includes('super_user');
@@ -59,6 +89,14 @@ export async function POST(request: Request) {
     const isDocente = availableProfiles.includes('docente');
     const isEstudiante = availableProfiles.includes('estudiante');
     const isDirector = availableProfiles.includes('director_de_carrera');
+
+    // Guardar solo los permisos activos (=1) para mantener la cookie ligera
+    const activePerms: Record<string, number> = {};
+    for (const p of PERMISOS_COLS) {
+      if (Number(row[p.key]) === 1) {
+        activePerms[p.key] = 1;
+      }
+    }
 
     const defaultRole = availableProfiles[0];
 
@@ -70,8 +108,10 @@ export async function POST(request: Request) {
       email: String(row.email || ''),
       user_type: String(row.user_type || 'user'),
       carrera: row.carrera ? Number(row.carrera) : null,
+      carrera_di: row.carrera_di ? Number(row.carrera_di) : null,
+      vocero: row.vocero ? Number(row.vocero) : 0,
       foto_perfil: row.foto_perfil ? String(row.foto_perfil) : null,
-      status: Number(row.status || 1),
+      status: Number(row.status ?? 1),
       roles: {
         isAdmin,
         isSuperUser,
@@ -79,12 +119,27 @@ export async function POST(request: Request) {
         isEstudiante,
         isDirector,
       },
+      permissions: activePerms,
       activeRole: defaultRole,
     };
 
     const token = createSessionToken(authUser);
 
-    // Si tiene más de un perfil, la ruta objetivo es /profile-selector; si no, su portal directo
+    await Promise.all([
+      registrarAuditoria({
+        usuario_id: authUser.id,
+        accion: 'LOGIN',
+        tabla_afectada: 'users',
+        registro_id: authUser.id,
+        valores_nuevos: { username: cleanId },
+        modulo_sistema: 'Autenticación',
+        descripcion: 'Inicio de sesión exitoso',
+        ip_origen: ip,
+        user_agent: ua,
+      }),
+      registrarVisita(authUser.id, 'login', ip),
+    ]);
+
     let targetUrl = '/profile-selector';
     if (availableProfiles.length === 1) {
       const single = availableProfiles[0];
@@ -101,13 +156,12 @@ export async function POST(request: Request) {
       targetUrl,
     });
 
-    // Fijar cookie HttpOnly segura
     response.cookies.set('uptpc_session', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 días
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     return response;

@@ -11,6 +11,8 @@ export interface AuthUser {
   email: string;
   user_type: string;
   carrera: number | null;
+  carrera_di?: number | null;
+  vocero?: number | null;
   foto_perfil: string | null;
   status: number | null;
   roles: {
@@ -20,19 +22,26 @@ export interface AuthUser {
     isEstudiante: boolean;
     isDirector: boolean;
   };
+  permissions?: Record<string, number>;
   activeRole: string;
 }
 
 /**
- * Normaliza y verifica hashes bcrypt de PHP ($2y$) en Node.js ($2a$/$2b$)
+ * Normaliza y verifica hashes bcrypt de PHP ($2y$), SHA-256 (64 hex) y MD5 (32 hex)
  */
 export async function verifyPassword(plainText: string, storedHash?: string | null): Promise<boolean> {
   if (!storedHash) return false;
 
-  // Si es MD5 legacy de 32 caracteres hexadecimales
+  // MD5 legacy (32 hex)
   if (/^[a-f0-9]{32}$/i.test(storedHash)) {
     const md5Hash = crypto.createHash('md5').update(plainText).digest('hex');
     if (md5Hash === storedHash.toLowerCase()) return true;
+  }
+
+  // SHA-256 legacy (64 hex)
+  if (/^[a-f0-9]{64}$/i.test(storedHash)) {
+    const shaHash = crypto.createHash('sha256').update(plainText).digest('hex');
+    if (shaHash === storedHash.toLowerCase()) return true;
   }
 
   // Normalizar el prefijo $2y$ generado por password_hash() de PHP a $2a$ compatible con bcryptjs
@@ -44,6 +53,10 @@ export async function verifyPassword(plainText: string, storedHash?: string | nu
     console.error('Error al comparar hash bcrypt:', err);
     return false;
   }
+}
+
+export async function hashPassword(plainText: string): Promise<string> {
+  return bcrypt.hash(plainText, 10);
 }
 
 /**

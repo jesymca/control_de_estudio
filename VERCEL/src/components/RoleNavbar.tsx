@@ -51,9 +51,29 @@ export default function RoleNavbar({
           </Link>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3">
           {(user.roles?.isAdmin || user.roles?.isSuperUser) && (
-            <nav className="hidden lg:flex items-center gap-2">
+            <nav className="hidden lg:flex items-center gap-1.5">
+              <Link
+                href="/admin"
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                  activeModule === 'admin'
+                    ? 'bg-blue-700 text-white border-blue-800'
+                    : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+                }`}
+              >
+                Panel Admin
+              </Link>
+              <Link
+                href="/carga-masiva"
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                  activeModule === 'carga-masiva'
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                }`}
+              >
+                Carga Masiva
+              </Link>
               <Link
                 href="/pnf-certificaciones"
                 className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
@@ -77,8 +97,19 @@ export default function RoleNavbar({
             </nav>
           )}
 
-          {/* Badge del Perfil Activo */}
+          {/* Mi Perfil + Badge + Cambiar Perfil */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/mi-perfil"
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                activeModule === 'mi-perfil'
+                  ? 'bg-slate-800 text-white border-slate-900'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Mi Perfil
+            </Link>
+
             <span
               className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border uppercase tracking-wider ${roleBadgeColor}`}
             >
@@ -86,7 +117,6 @@ export default function RoleNavbar({
               {displayRole}
             </span>
 
-            {/* Botón para cambiar de perfil si tiene múltiples */}
             <Link
               href="/profile-selector"
               title="Cambiar entre perfiles disponibles"
@@ -95,7 +125,7 @@ export default function RoleNavbar({
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
               </svg>
-              <span>Cambiar Perfil</span>
+              <span className="hidden sm:inline">Cambiar Perfil</span>
             </Link>
           </div>
 
